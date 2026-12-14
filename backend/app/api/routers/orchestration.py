@@ -4,11 +4,17 @@ import csv
 import io
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Header, Response
 from sqlalchemy.orm import Session
 
-from app.core.auth import AuthenticatedActor, require_reviewer_actor
+from app.core.auth import (
+    ALLOWED_REVIEW_ROLES,
+    AuthenticatedActor,
+    require_reviewer_actor,
+    verify_actor_jwt,
+)
 from app.core.database import get_db
+from app.core.exceptions import AppError
 from app.orchestration.experiments import run_orchestration_experiment
 from app.orchestration.loop import (
     evaluate_cycle_post_execution,
@@ -77,9 +83,27 @@ def write_orchestration_policy(
 
 @router.post("/orchestration/cycles/run", response_model=OrchestrationCycleOut)
 def trigger_orchestration_cycle(
-    payload: OrchestrationCycleRunIn, db: DbSession
+    payload: OrchestrationCycleRunIn,
+    db: DbSession,
+    authorization: Annotated[str | None, Header()] = None,
 ) -> OrchestrationCycleOut:
-    return run_closed_loop_cycle(db, payload)
+    policy = get_orchestration_policy(db)
+    actor: AuthenticatedActor | None = None
+    if policy.control_mode == "human_approved_execution":
+        if not authorization or not authorization.startswith("Bearer "):
+            raise AppError(
+                "Missing or invalid Authorization Bearer token for human_approved_execution.",
+                code="unauthorized",
+                status_code=401,
+            )
+        actor = verify_actor_jwt(authorization.removeprefix("Bearer ").strip())
+        if actor.role not in ALLOWED_REVIEW_ROLES:
+            raise AppError(
+                f"Authenticated role '{actor.role}' cannot trigger execution-capable cycles.",
+                code="forbidden",
+                status_code=403,
+            )
+    return run_closed_loop_cycle(db, payload, actor=actor)
 
 
 @router.post(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -41,6 +42,7 @@ from app.schemas.orchestration import (
 )
 
 ORCHESTRATION_POLICY_KEY = "orchestration_policy_config"
+_ORCH_LOCK = threading.Lock()
 
 
 def _utcnow() -> datetime:
@@ -130,324 +132,357 @@ def run_closed_loop_cycle(
     *,
     actor: AuthenticatedActor | None = None,
 ) -> OrchestrationCycleOut:
-    """Execute the 15-stage adaptive scheduling control loop without bypassing Phase 10 RBAC."""
-    if payload.idempotency_key:
-        existing = db.scalars(
-            select(OrchestrationCycleRecord).where(
-                OrchestrationCycleRecord.idempotency_key == payload.idempotency_key
-            )
-        ).first()
-        if existing is not None:
-            return _cycle_to_out(existing)
+    """Execute the 15-stage adaptive scheduling control loop with atomic reservation."""
+    with _ORCH_LOCK:
+        if payload.idempotency_key:
+            existing = db.scalars(
+                select(OrchestrationCycleRecord).where(
+                    OrchestrationCycleRecord.idempotency_key == payload.idempotency_key
+                )
+            ).first()
+            if existing is not None:
+                return _cycle_to_out(existing)
 
-    recover_interrupted_cycles(db)
-    policy = get_orchestration_policy(db)
-    cycle_id = f"ocyc-{uuid.uuid4().hex[:8]}"
+        policy = get_orchestration_policy(db)
+        running_rows = db.scalars(
+            select(OrchestrationCycleRecord).where(OrchestrationCycleRecord.status == "running")
+        ).all()
+        cycle_id = f"ocyc-{uuid.uuid4().hex[:8]}"
+        if len(running_rows) >= policy.max_concurrent_cycles:
+            skip_rec = OrchestrationCycleRecord(
+                id=cycle_id,
+                idempotency_key=payload.idempotency_key,
+                trigger_type=payload.trigger_type,
+                scenario=payload.scenario,
+                control_mode=policy.control_mode,
+                status="skipped_cooldown",
+                current_stage="reserve",
+                stages_json="[]",
+                warnings_json=json.dumps(
+                    [f"Max concurrent cycles ({policy.max_concurrent_cycles}) active."]
+                ),
+                summary=f"Max concurrent cycles ({policy.max_concurrent_cycles}) active.",
+                completed_at=_utcnow(),
+            )
+            db.add(skip_rec)
+            db.commit()
+            return _cycle_to_out(skip_rec)
+
+        rec = OrchestrationCycleRecord(
+            id=cycle_id,
+            idempotency_key=payload.idempotency_key,
+            trigger_type=payload.trigger_type,
+            scenario=payload.scenario,
+            control_mode=policy.control_mode,
+            status="running",
+            current_stage="observe",
+            stages_json="[]",
+            summary="Reserved closed-loop orchestration cycle.",
+        )
+        db.add(rec)
+        db.commit()
+
     stages: list[dict[str, Any]] = []
     warnings: list[str] = []
 
-    # 1. Observe (Phase 4 & Phase 9)
-    mon = collect_monitoring_snapshot(db, window="5m", persist=False)
-    sched = get_scheduling_overview(db)
-    pre_metrics = {
-        "prometheus_reachable": mon.freshness.prometheus_reachable,
-        "p95_latency_ms": sched.p95_latency_ms,
-        "mean_queue_wait_ms": sched.mean_queue_wait_ms,
-        "checkout_sla_compliance_rate": sched.checkout_sla_compliance_rate,
-        "queue_depth": sched.queue.total_depth,
-        "requests_processed": sched.total_requests_processed,
-    }
-    _add_stage(
-        stages,
-        1,
-        "observe",
-        "completed",
-        (
-            f"Collected monitoring (prom={mon.freshness.prometheus_reachable}) "
-            "and scheduler telemetry."
-        ),
-        evidence_ref=f"prom:{mon.freshness.prometheus_reachable}",
-    )
-
-    # 2. Detect operational condition + stability check
-    stab = check_stability_guards(
-        db,
-        policy=policy,
-        scenario=payload.scenario,
-        observed_latency_ms=sched.p95_latency_ms if sched.total_requests_processed > 0 else None,
-        bypass_cooldown=payload.bypass_cooldown,
-    )
-    if not stab.allowed:
-        _add_stage(stages, 2, "detect_condition", "skipped", stab.reason)
-        rec = OrchestrationCycleRecord(
-            id=cycle_id,
-            idempotency_key=payload.idempotency_key,
-            trigger_type=payload.trigger_type,
-            scenario=payload.scenario,
-            control_mode=policy.control_mode,
-            status=stab.skip_status or "skipped_cooldown",
-            current_stage="detect_condition",
-            stages_json=json.dumps(stages),
-            pre_metrics_json=json.dumps(pre_metrics),
-            warnings_json=json.dumps([stab.reason]),
-            summary=stab.reason,
-            completed_at=_utcnow(),
-        )
-        db.add(rec)
-        db.commit()
-        return _cycle_to_out(rec)
-
-    _add_stage(
-        stages,
-        2,
-        "detect_condition",
-        "completed",
-        f"Scenario '{payload.scenario}' active via trigger '{payload.trigger_type}'.",
-    )
-
-    # 3. Predict future workload (Phase 6)
-    fc = get_latest_class_forecasts(db)
-    chk_fc = next((f for f in fc if f.request_class == "checkout"), None)
-    _add_stage(
-        stages,
-        3,
-        "predict_workload",
-        "completed" if fc else "skipped",
-        (
-            f"Checkout peak forecast={chk_fc.peak_predicted_rps:.2f} RPS."
-            if chk_fc and chk_fc.peak_predicted_rps is not None
-            else "No fresh checkout forecast; proceeding with observed load."
-        ),
-    )
-
-    # 4. Assess interference & resource pressure (Phase 5)
-    intf = get_interference_overview(db)
-    _add_stage(
-        stages,
-        4,
-        "assess_interference",
-        "completed",
-        f"Interference matrix cells={len(intf.matrix.cells)} inspected.",
-    )
-
-    # 5. Evaluate scheduling strategies (Phase 9)
-    _add_stage(
-        stages,
-        5,
-        "evaluate_scheduling",
-        "completed",
-        (
-            f"Active request policy='{sched.active_policy.active_policy}', "
-            f"checkout SLA compliance={sched.checkout_sla_compliance_rate * 100:.1f}%."
-        ),
-    )
-
-    # Observe-only stops cleanly before optimization/execution mutations
-    if policy.control_mode == "observe_only":
-        for idx, name in enumerate(
-            [
-                "run_optimization",
-                "generate_recommendation",
-                "validate_constraints",
-                "create_execution_plan",
-                "obtain_human_approval",
-                "execute_approved_actions",
-                "verify_k8s_state",
-                "measure_post_performance",
-                "compare_pre_post",
-                "record_outcome",
-            ],
-            start=6,
-        ):
-            _add_stage(
-                stages,
-                idx,
-                name,
-                "completed" if name == "record_outcome" else "skipped",
-                "Observe-only mode: no optimization/execution actions triggered.",
-            )
-        rec = OrchestrationCycleRecord(
-            id=cycle_id,
-            idempotency_key=payload.idempotency_key,
-            trigger_type=payload.trigger_type,
-            scenario=payload.scenario,
-            control_mode=policy.control_mode,
-            status="completed",
-            current_stage="record_outcome",
-            stages_json=json.dumps(stages),
-            pre_metrics_json=json.dumps(pre_metrics),
-            summary="Observe-only cycle completed with zero mutations.",
-            completed_at=_utcnow(),
-        )
-        db.add(rec)
-        db.commit()
-        return _cycle_to_out(rec)
-
-    # 6-8. Run optimization + generate recommendation + validate constraints (Phases 7-8)
-    dec = run_decision_cycle(
-        db,
-        AgentDecisionRunRequest(
-            scenario=payload.scenario,  # type: ignore[arg-type]
-            trigger="scheduled_check",
-            source="auto",
-            seed=42,
-            idempotency_key=f"orch-{cycle_id}",
-        ),
-    )
-    rec_id = dec.recommendation.id if dec.recommendation else None
-    _add_stage(
-        stages,
-        6,
-        "run_optimization",
-        "completed" if dec.recommendation else "failed",
-        f"Agent decision {dec.id} invoked optimization.",
-        evidence_ref=dec.id,
-    )
-    _add_stage(
-        stages,
-        7,
-        "generate_recommendation",
-        "completed" if rec_id else "failed",
-        dec.summary,
-        evidence_ref=rec_id,
-    )
-    val_ok = bool(dec.recommendation and dec.recommendation.validation_passed)
-    _add_stage(
-        stages,
-        8,
-        "validate_constraints",
-        "completed" if val_ok else "failed",
-        f"Phase 8 validation passed={val_ok}.",
-        evidence_ref=rec_id,
-    )
-
-    if policy.control_mode == "recommendation_only" or not val_ok or rec_id is None:
-        for idx, name in enumerate(
-            [
-                "create_execution_plan",
-                "obtain_human_approval",
-                "execute_approved_actions",
-                "verify_k8s_state",
-                "measure_post_performance",
-                "compare_pre_post",
-                "record_outcome",
-            ],
-            start=9,
-        ):
-            _add_stage(
-                stages,
-                idx,
-                name,
-                "completed" if name == "record_outcome" else "skipped",
-                f"Stopped at '{policy.control_mode}' boundary (no K8s plan created).",
-            )
-        rec = OrchestrationCycleRecord(
-            id=cycle_id,
-            idempotency_key=payload.idempotency_key,
-            trigger_type=payload.trigger_type,
-            scenario=payload.scenario,
-            control_mode=policy.control_mode,
-            status="completed" if val_ok else "failed",
-            current_stage="record_outcome",
-            stages_json=json.dumps(stages),
-            pre_metrics_json=json.dumps(pre_metrics),
-            decision_id=dec.id,
-            recommendation_id=rec_id,
-            summary=f"Recommendation {rec_id or 'none'} generated under {policy.control_mode}.",
-            completed_at=_utcnow(),
-        )
-        db.add(rec)
-        db.commit()
-        return _cycle_to_out(rec)
-
-    # 9-10. Human-approved execution mode: requires approved rec + operator/admin actor
-    plan_id: str | None = None
-    rec_row = db.get(AgentRecommendationRecord, rec_id)
-    if actor is not None and rec_row is not None and rec_row.status == "approved":
-        try:
-            plan = create_execution_plan(
-                db,
-                ExecutionPlanCreateIn(
-                    recommendation_id=rec_id,
-                    target_namespace="ecommerce",
-                    target_deployment=payload.target_deployment,
-                ),
-                actor,
-            )
-            plan_id = plan.id
-            _add_stage(
-                stages,
-                9,
-                "create_execution_plan",
-                "completed",
-                f"Created Phase 10 plan {plan.id} (16-point valid={plan.validation_passed}).",
-                evidence_ref=plan.id,
-            )
-            _add_stage(
-                stages,
-                10,
-                "obtain_human_approval",
-                "awaiting_approval",
-                f"Plan {plan.id} awaits RBAC operator/admin approval (hash={plan.plan_hash[:12]}).",
-                evidence_ref=plan.id,
-            )
-        except Exception as exc:
-            warnings.append(f"Execution plan creation blocked: {exc}")
-            _add_stage(stages, 9, "create_execution_plan", "failed", str(exc))
-            _add_stage(
-                stages, 10, "obtain_human_approval", "skipped", "Plan creation did not succeed."
-            )
-    else:
-        msg = (
-            "Recommendation awaits Phase 8 human approval before Phase 10 plan creation."
-            if (rec_row is None or rec_row.status != "approved")
-            else "Operator/admin JWT required to create Phase 10 execution plan."
-        )
-        _add_stage(
-            stages, 9, "create_execution_plan", "awaiting_approval", msg, evidence_ref=rec_id
-        )
-        _add_stage(stages, 10, "obtain_human_approval", "awaiting_approval", msg)
-
-    for idx, name in enumerate(
-        [
-            "execute_approved_actions",
-            "verify_k8s_state",
-            "measure_post_performance",
-            "compare_pre_post",
-            "record_outcome",
-        ],
-        start=11,
-    ):
+    try:
+        # 1. Observe (Phase 4 & Phase 9)
+        mon = collect_monitoring_snapshot(db, window="5m", persist=False)
+        sched = get_scheduling_overview(db)
+        pre_metrics = {
+            "prometheus_reachable": mon.freshness.prometheus_reachable,
+            "p95_latency_ms": sched.p95_latency_ms,
+            "mean_queue_wait_ms": sched.mean_queue_wait_ms,
+            "checkout_sla_compliance_rate": sched.checkout_sla_compliance_rate,
+            "queue_depth": sched.queue.total_depth,
+            "requests_processed": sched.total_requests_processed,
+        }
         _add_stage(
             stages,
-            idx,
-            name,
-            "skipped",
-            "Awaiting Phase 10 human approval & execution.",
+            1,
+            "observe",
+            "completed",
+            (
+                f"Collected monitoring (prom={mon.freshness.prometheus_reachable}) "
+                "and scheduler telemetry."
+            ),
+            evidence_ref=f"prom:{mon.freshness.prometheus_reachable}",
+        )
+        rec.pre_metrics_json = json.dumps(pre_metrics)
+        rec.stages_json = json.dumps(stages)
+        rec.current_stage = "detect_condition"
+        db.commit()
+
+        # 2. Detect operational condition + stability check
+        stab = check_stability_guards(
+            db,
+            policy=policy,
+            scenario=payload.scenario,
+            observed_latency_ms=(
+                sched.p95_latency_ms if sched.total_requests_processed > 0 else None
+            ),
+            bypass_cooldown=payload.bypass_cooldown,
+            exclude_cycle_id=cycle_id,
+        )
+        if not stab.allowed:
+            _add_stage(stages, 2, "detect_condition", "skipped", stab.reason)
+            rec.status = stab.skip_status or "skipped_cooldown"
+            rec.current_stage = "detect_condition"
+            rec.stages_json = json.dumps(stages)
+            rec.warnings_json = json.dumps([stab.reason])
+            rec.summary = stab.reason
+            rec.completed_at = _utcnow()
+            db.commit()
+            return _cycle_to_out(rec)
+
+        _add_stage(
+            stages,
+            2,
+            "detect_condition",
+            "completed",
+            f"Scenario '{payload.scenario}' active via trigger '{payload.trigger_type}'.",
         )
 
-    cyc = OrchestrationCycleRecord(
-        id=cycle_id,
-        idempotency_key=payload.idempotency_key,
-        trigger_type=payload.trigger_type,
-        scenario=payload.scenario,
-        control_mode=policy.control_mode,
-        status="awaiting_approval",
-        current_stage="obtain_human_approval",
-        stages_json=json.dumps(stages),
-        pre_metrics_json=json.dumps(pre_metrics),
-        warnings_json=json.dumps(warnings),
-        decision_id=dec.id,
-        recommendation_id=rec_id,
-        execution_plan_id=plan_id,
-        summary=(
+        # 3. Predict future workload (Phase 6)
+        fc = get_latest_class_forecasts(db)
+        chk_fc = next((f for f in fc if f.request_class == "checkout"), None)
+        _add_stage(
+            stages,
+            3,
+            "predict_workload",
+            "completed" if fc else "skipped",
+            (
+                f"Checkout peak forecast={chk_fc.peak_predicted_rps:.2f} RPS."
+                if chk_fc and chk_fc.peak_predicted_rps is not None
+                else "No fresh checkout forecast; proceeding with observed load."
+            ),
+        )
+
+        # 4. Assess interference & resource pressure (Phase 5)
+        intf = get_interference_overview(db)
+        _add_stage(
+            stages,
+            4,
+            "assess_interference",
+            "completed",
+            f"Interference matrix cells={len(intf.matrix.cells)} inspected.",
+        )
+
+        # 5. Evaluate scheduling strategies (Phase 9)
+        _add_stage(
+            stages,
+            5,
+            "evaluate_scheduling",
+            "completed",
+            (
+                f"Active request policy='{sched.active_policy.active_policy}', "
+                f"checkout SLA compliance={sched.checkout_sla_compliance_rate * 100:.1f}%."
+            ),
+        )
+        rec.stages_json = json.dumps(stages)
+        rec.current_stage = "run_optimization"
+        db.commit()
+
+        # Observe-only stops cleanly before optimization/execution mutations
+        if policy.control_mode == "observe_only":
+            for idx, name in enumerate(
+                [
+                    "run_optimization",
+                    "generate_recommendation",
+                    "validate_constraints",
+                    "create_execution_plan",
+                    "obtain_human_approval",
+                    "execute_approved_actions",
+                    "verify_k8s_state",
+                    "measure_post_performance",
+                    "compare_pre_post",
+                    "record_outcome",
+                ],
+                start=6,
+            ):
+                _add_stage(
+                    stages,
+                    idx,
+                    name,
+                    "completed" if name == "record_outcome" else "skipped",
+                    "Observe-only mode: no optimization/execution actions triggered.",
+                )
+            rec.status = "completed_observe_only"
+            rec.current_stage = "record_outcome"
+            rec.stages_json = json.dumps(stages)
+            rec.summary = "Observe-only cycle completed (execution skipped)."
+            rec.completed_at = _utcnow()
+            db.commit()
+            return _cycle_to_out(rec)
+
+        # 6-8. Run optimization + generate recommendation + validate constraints (Phases 7-8)
+        dec = run_decision_cycle(
+            db,
+            AgentDecisionRunRequest(
+                scenario=payload.scenario,  # type: ignore[arg-type]
+                trigger="scheduled_check",
+                source="auto",
+                seed=42,
+                idempotency_key=f"orch-{cycle_id}",
+            ),
+        )
+        rec_id = dec.recommendation.id if dec.recommendation else None
+        _add_stage(
+            stages,
+            6,
+            "run_optimization",
+            "completed" if dec.recommendation else "failed",
+            f"Agent decision {dec.id} invoked optimization.",
+            evidence_ref=dec.id,
+        )
+        _add_stage(
+            stages,
+            7,
+            "generate_recommendation",
+            "completed" if rec_id else "failed",
+            dec.summary,
+            evidence_ref=rec_id,
+        )
+        val_ok = bool(dec.recommendation and dec.recommendation.validation_passed)
+        _add_stage(
+            stages,
+            8,
+            "validate_constraints",
+            "completed" if val_ok else "failed",
+            f"Phase 8 validation passed={val_ok}.",
+            evidence_ref=rec_id,
+        )
+        rec.decision_id = dec.id
+        rec.recommendation_id = rec_id
+        rec.stages_json = json.dumps(stages)
+        rec.current_stage = "create_execution_plan"
+        db.commit()
+
+        if policy.control_mode == "recommendation_only" or not val_ok or rec_id is None:
+            for idx, name in enumerate(
+                [
+                    "create_execution_plan",
+                    "obtain_human_approval",
+                    "execute_approved_actions",
+                    "verify_k8s_state",
+                    "measure_post_performance",
+                    "compare_pre_post",
+                    "record_outcome",
+                ],
+                start=9,
+            ):
+                _add_stage(
+                    stages,
+                    idx,
+                    name,
+                    "completed" if (name == "record_outcome" and val_ok) else "skipped",
+                    f"Stopped at '{policy.control_mode}' boundary (valid={val_ok}).",
+                )
+            rec.status = "completed_recommendation_only" if val_ok else "failed"
+            rec.current_stage = "record_outcome"
+            rec.stages_json = json.dumps(stages)
+            rec.summary = (
+                f"Recommendation {rec_id or 'none'} generated under {policy.control_mode}."
+            )
+            rec.completed_at = _utcnow()
+            db.commit()
+            return _cycle_to_out(rec)
+
+        # 9-10. Human-approved execution mode: requires approved rec + operator/admin actor
+        plan_id: str | None = None
+        rec_row = db.get(AgentRecommendationRecord, rec_id)
+        if actor is not None and rec_row is not None and rec_row.status == "approved":
+            try:
+                plan = create_execution_plan(
+                    db,
+                    ExecutionPlanCreateIn(
+                        recommendation_id=rec_id,
+                        target_namespace="ecommerce",
+                        target_deployment=payload.target_deployment,
+                    ),
+                    actor,
+                )
+                plan_id = plan.id
+                _add_stage(
+                    stages,
+                    9,
+                    "create_execution_plan",
+                    "completed",
+                    f"Created Phase 10 plan {plan.id} (16-point valid={plan.validation_passed}).",
+                    evidence_ref=plan.id,
+                )
+                _add_stage(
+                    stages,
+                    10,
+                    "obtain_human_approval",
+                    "awaiting_approval",
+                    (
+                        f"Plan {plan.id} awaits RBAC operator/admin approval "
+                        f"(hash={plan.plan_hash[:12]})."
+                    ),
+                    evidence_ref=plan.id,
+                )
+            except Exception as exc:
+                warnings.append(f"Execution plan creation blocked: {exc}")
+                _add_stage(stages, 9, "create_execution_plan", "failed", str(exc))
+                _add_stage(
+                    stages, 10, "obtain_human_approval", "skipped", "Plan creation did not succeed."
+                )
+        else:
+            msg = (
+                "Recommendation awaits Phase 8 human approval before Phase 10 plan creation."
+                if (rec_row is None or rec_row.status != "approved")
+                else "Operator/admin JWT required to create Phase 10 execution plan."
+            )
+            _add_stage(
+                stages, 9, "create_execution_plan", "awaiting_approval", msg, evidence_ref=rec_id
+            )
+            _add_stage(stages, 10, "obtain_human_approval", "awaiting_approval", msg)
+
+        for idx, name in enumerate(
+            [
+                "execute_approved_actions",
+                "verify_k8s_state",
+                "measure_post_performance",
+                "compare_pre_post",
+                "record_outcome",
+            ],
+            start=11,
+        ):
+            _add_stage(
+                stages,
+                idx,
+                name,
+                "skipped",
+                "Awaiting Phase 10 human approval & execution.",
+            )
+
+        rec.status = "awaiting_approval"
+        rec.current_stage = "obtain_human_approval"
+        rec.stages_json = json.dumps(stages)
+        rec.warnings_json = json.dumps(warnings)
+        rec.execution_plan_id = plan_id
+        rec.summary = (
             f"Cycle {cycle_id} awaiting human approval "
             f"(rec={rec_id}, plan={plan_id or 'pending_rec_approval'})."
-        ),
-    )
-    db.add(cyc)
-    db.commit()
-    return _cycle_to_out(cyc)
+        )
+        db.commit()
+        return _cycle_to_out(rec)
+    except Exception as exc:
+        _add_stage(
+            stages,
+            len(stages) + 1,
+            rec.current_stage or "error",
+            "failed",
+            f"Cycle failed: {exc}",
+        )
+        rec.status = "failed"
+        rec.stages_json = json.dumps(stages)
+        rec.warnings_json = json.dumps([*warnings, str(exc)])
+        rec.summary = f"Cycle failed at {rec.current_stage}: {exc}"
+        rec.completed_at = _utcnow()
+        db.commit()
+        return _cycle_to_out(rec)
 
 
 def evaluate_cycle_post_execution(
@@ -618,7 +653,12 @@ def get_orchestration_overview(db: Session) -> OrchestrationOverviewOut:
         active_cycles=sum(
             1 for c in cycles if c.status in ("running", "awaiting_approval", "executing")
         ),
-        completed_cycles=sum(1 for c in cycles if c.status == "completed"),
+        completed_cycles=sum(
+            1
+            for c in cycles
+            if c.status
+            in ("completed", "completed_observe_only", "completed_recommendation_only")
+        ),
         interrupted_recovered=recovered,
         latest_cycle=cyc_outs[0] if cyc_outs else None,
         cycles=cyc_outs,

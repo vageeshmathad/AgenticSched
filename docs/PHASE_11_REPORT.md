@@ -1,19 +1,18 @@
-# Phase 11 Completion Report — Autonomous Adaptive Scheduling Orchestration
+# Phase 11 Completion Report (Phase 11.1 Audit Corrected)
 
-**Phase:** 11 — Adaptive Scheduling Orchestration & Evaluation  
+**Phase:** 11.1 — Adaptive Scheduling Orchestration & Audit Corrections  
 **Status:** Completed & Verified (Levels 1–5)  
-**Strict Phase Boundary:** Human approval preserved for all infrastructure-changing actions; Phase 12 not started.
+**Strict Phase Boundary:** Human approval preserved for all Kubernetes mutations; Phase 12 not started.
 
-## 1. Deliverables
-- **Backend Orchestration & Evaluation (`backend/app/orchestration/`):**
-  - `loop.py` (15-stage closed-loop controller), `stability.py` (cooldown, hysteresis, hourly budget, crash recovery), `experiments.py` (4-strategy x 5-scenario seeded evaluator)
-  - `models/orchestration.py`, `schemas/orchestration.py`, `api/routers/orchestration.py` (including `/experiments/status`, `/evaluation/status`, and `/orchestration/experiments/export.csv`)
-- **Frontend Workspace ([OrchestrationPage.tsx](file:///c:/Users/vagee/OneDrive/Desktop/CC%20project/frontend/src/pages/OrchestrationPage.tsx)):**
-  - Wired at `/experiments` and `/evaluation` (`App.tsx`, `navigation.ts`).
+## 1. Corrections Implemented in Phase 11.1
+1. **Identical-Trace 4-Strategy Simulator (`backend/app/orchestration/experiments.py`):** Separated `arrival_rps` from `initial_workers=4`, shared identical `WorkloadTraceItem` traces across all 4 strategies per seed, replaced hard-coded metrics with event-derived utilization/slowdown/scaling/stability metrics, and used sample std (`ddof=1`).
+2. **Atomic Cycle Reservation (`backend/app/orchestration/loop.py`):** Added `_ORCH_LOCK` + immediate `"running"` row persistence before Stage 1, incremental stage commits, and `try/except` failure persistence.
+3. **Crash & Restart Recovery (`backend/app/orchestration/stability.py`):** Preserves persisted stages and `execution_plan_id` on recovery (`status="interrupted"`) and never auto-re-executes actions.
+4. **JWT RBAC & Honest Statuses (`backend/app/api/routers/orchestration.py`, `loop.py`):** Enforced `operator`/`admin` HS256 JWT on `human_approved_execution` cycle triggers and separated `completed_observe_only`, `completed_recommendation_only`, `awaiting_approval`, and `completed`.
 
 ## 2. Verification Summary
 - `ruff check backend`: **Passed** (`All checks passed!`).
-- `pytest backend -v`: **48/48 passed** (`151.69s`), including `test_orchestration.py` (`3/3`: default `observe_only`, deduplication, cooldown, RBAC, interrupted-cycle recovery, confounder detection, 4-strategy benchmark + CSV export) and all Phases 1–10 regressions.
-- `services/ecommerce` `pytest tests -v`: **4/4 passed** (`0.93s`).
+- `pytest backend -v`: **50/50 passed**, including all 5 suites in `test_orchestration.py` (identical trace, `observe_only`/cooldown, `ThreadPoolExecutor` atomic concurrency, mid-cycle crash recovery & RBAC, 4-strategy benchmark + CSV export).
+- `services/ecommerce` `pytest tests -v`: **4/4 passed**.
 - Frontend `tsc --noEmit`, Vitest (**28/28 passed**), and `vite build`: **Passed**.
-- Live verification & screenshots: Executed `ocyc-d33b9596` + 5-scenario x 4-strategy benchmark and inspected `phase11-orchestration-top.png` and `phase11-orchestration-full.png`.
+- Inspected updated `phase11-orchestration-top.png` and `phase11-orchestration-full.png` (`completed_observe_only`).

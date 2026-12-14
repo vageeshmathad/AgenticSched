@@ -1,29 +1,36 @@
-# Phase 11 — Experimental Validation Results
+# Phase 11 — Experimental Validation Results (Phase 11.1 Corrected)
 
-## 1. 4-Strategy x 5-Scenario Seeded Benchmark (`provenance="synthetic"`)
-Configuration: `request_count=160`, `concurrency=20`, `seed=42`, `repeat_seeds=3` (mean ± std across 3 seeded runs).
+## 1. Corrected Experimental Methodology (`provenance="synthetic"`)
+- **Identical Workload Traces:** For each `(scenario, seed)`, `generate_workload_trace` produces a single immutable `WorkloadTraceItem` sequence (identical arrival timestamps, request classes, priorities, SLA deadlines, and `base_service_ms` samples) shared by all 4 strategies (`default_k8s`, `fixed_priority`, `optimization_no_agent`, `full_adaptive_orchestration`).
+- **Separated Arrival Rate & Capacity:** `arrival_rps = concurrency * 3.5` is independent of initial worker pool size (`initial_workers = 4`, `max_workers = 6`).
+- **Event-Derived Metrics:** `resource_efficiency_score` (`busy_ms / total_available_ms`), `interference_score` (`mean(actual_exec / base_exec - 1)`), `scaling_actions_count`, `execution_overhead_ms`, `stability_score` (`1 / (1 + rollbacks + 0.05 * scaling)`), and `rollback_count` are derived from simulation events.
+- **Standard Deviation Convention:** Sample standard deviation (`ddof=1` across `repeat_seeds = 3`).
+
+## 2. 5-Scenario x 4-Strategy Benchmark (`request_count=160`, `concurrency=20`, `seed=42`, `repeat_seeds=3`)
 
 | Scenario (`Experiment ID`) | Strategy | Checkout Success | P95 Latency (ms) | Jain's Fairness | Starvation | Stability |
 |---|---|---:|---:|---:|---:|---:|
-| `steady` (`oexp-06a647e9`) | `default_k8s` | 100.0±0.0% | 79.2±8.2 | 1.0000 | 0.0 | 1.00 |
-| `steady` (`oexp-06a647e9`) | `fixed_priority` | 100.0±0.0% | 102.9±24.2 | 1.0000 | 0.0 | 1.00 |
-| `steady` (`oexp-06a647e9`) | `optimization_no_agent` | 100.0±0.0% | 246.2±56.0 | 1.0000 | 0.0 | 0.90 |
-| `steady` (`oexp-06a647e9`) | `full_adaptive_orchestration` | 100.0±0.0% | 256.0±48.0 | 1.0000 | 0.0 | 0.96 |
-| `flash_sale` (`oexp-a2c0352f`) | `default_k8s` | 99.4±0.9% | 329.4±32.0 | 0.9867 | 0.0 | 1.00 |
-| `flash_sale` (`oexp-a2c0352f`) | `fixed_priority` | 99.4±0.9% | 410.2±67.7 | 0.9078 | 0.0 | 1.00 |
-| `flash_sale` (`oexp-a2c0352f`) | `optimization_no_agent` | 97.5±1.8% | 390.6±3.1 | 0.9652 | 0.0 | 0.90 |
-| `flash_sale` (`oexp-a2c0352f`) | `full_adaptive_orchestration` | 90.9±3.1% | 443.9±62.7 | 0.9609 | 0.0 | 0.96 |
-| `noisy_neighbour` (`oexp-f14ae478`) | `default_k8s` | 100.0±0.0% | 301.0±56.2 | 0.9852 | 0.0 | 1.00 |
-| `noisy_neighbour` (`oexp-f14ae478`) | `fixed_priority` | 100.0±0.0% | 489.3±134.4 | 1.0000 | 0.0 | 1.00 |
-| `noisy_neighbour` (`oexp-f14ae478`) | `optimization_no_agent` | 100.0±0.0% | 636.9±70.7 | 0.9978 | 0.0 | 0.90 |
-| `noisy_neighbour` (`oexp-f14ae478`) | `full_adaptive_orchestration` | 100.0±0.0% | 645.0±83.3 | 0.9956 | 0.0 | 0.96 |
-| `high_priority_burst` (`oexp-e6f47842`) | `default_k8s` | 96.9±2.5% | 351.3±21.9 | 0.9848 | 0.0 | 1.00 |
-| `high_priority_burst` (`oexp-e6f47842`) | `fixed_priority` | 99.0±1.5% | 410.6±83.4 | 0.8924 | 0.0 | 1.00 |
-| `high_priority_burst` (`oexp-e6f47842`) | `optimization_no_agent` | 94.9±3.8% | 403.9±3.8 | 0.9599 | 0.0 | 0.90 |
-| `high_priority_burst` (`oexp-e6f47842`) | `full_adaptive_orchestration` | 89.4±2.4% | 451.9±85.8 | 0.9415 | 0.0 | 0.96 |
-| `gradual_drift` (`oexp-611d7f2f`) | `default_k8s` | 100.0±0.0% | 104.1±21.6 | 1.0000 | 0.0 | 1.00 |
-| `gradual_drift` (`oexp-611d7f2f`) | `fixed_priority` | 100.0±0.0% | 164.4±58.0 | 1.0000 | 0.0 | 1.00 |
-| `gradual_drift` (`oexp-611d7f2f`) | `optimization_no_agent` | 100.0±0.0% | 312.9±69.5 | 1.0000 | 0.0 | 0.90 |
-| `gradual_drift` (`oexp-611d7f2f`) | `full_adaptive_orchestration` | 100.0±0.0% | 372.8±56.8 | 0.9997 | 0.0 | 0.96 |
+| `steady` (`oexp-fb0d544a`) | `default_k8s` | 100.0±0.0% | 64.6±1.6 | 1.0000 | 0.0 | 1.00 |
+| `steady` (`oexp-fb0d544a`) | `fixed_priority` | 100.0±0.0% | 64.3±1.9 | 1.0000 | 0.0 | 1.00 |
+| `steady` (`oexp-fb0d544a`) | `optimization_no_agent` | 100.0±0.0% | 63.8±1.2 | 1.0000 | 0.0 | 0.95 |
+| `steady` (`oexp-fb0d544a`) | `full_adaptive_orchestration` | 100.0±0.0% | 64.3±1.9 | 1.0000 | 0.0 | 1.00 |
+| `flash_sale` (`oexp-ea3aa04f`) | `default_k8s` | 100.0±0.0% | 248.8±34.5 | 0.9991 | 0.0 | 1.00 |
+| `flash_sale` (`oexp-ea3aa04f`) | `fixed_priority` | 100.0±0.0% | 349.8±56.1 | 0.9954 | 0.0 | 1.00 |
+| `flash_sale` (`oexp-ea3aa04f`) | `optimization_no_agent` | 100.0±0.0% | 195.0±30.3 | 1.0000 | 0.0 | 0.95 |
+| `flash_sale` (`oexp-ea3aa04f`) | `full_adaptive_orchestration` | 100.0±0.0% | 340.4±27.5 | 1.0000 | 0.0 | 0.98 |
+| `noisy_neighbour` (`oexp-bc1e06a5`) | `default_k8s` | 100.0±0.0% | 88.2±7.8 | 1.0000 | 0.0 | 1.00 |
+| `noisy_neighbour` (`oexp-bc1e06a5`) | `fixed_priority` | 100.0±0.0% | 85.9±8.2 | 1.0000 | 0.0 | 1.00 |
+| `noisy_neighbour` (`oexp-bc1e06a5`) | `optimization_no_agent` | 100.0±0.0% | 74.4±0.7 | 1.0000 | 0.0 | 0.95 |
+| `noisy_neighbour` (`oexp-bc1e06a5`) | `full_adaptive_orchestration` | 100.0±0.0% | 79.5±5.5 | 1.0000 | 0.0 | 1.00 |
+| `high_priority_burst` (`oexp-ae4b2fe2`) | `default_k8s` | 100.0±0.0% | 196.3±76.5 | 1.0000 | 0.0 | 1.00 |
+| `high_priority_burst` (`oexp-ae4b2fe2`) | `fixed_priority` | 100.0±0.0% | 307.9±193.7 | 0.9837 | 0.0 | 1.00 |
+| `high_priority_burst` (`oexp-ae4b2fe2`) | `optimization_no_agent` | 100.0±0.0% | 158.9±58.6 | 1.0000 | 0.0 | 0.95 |
+| `high_priority_burst` (`oexp-ae4b2fe2`) | `full_adaptive_orchestration` | 100.0±0.0% | 356.9±197.5 | 1.0000 | 0.0 | 1.00 |
+| `gradual_drift` (`oexp-a4bc437e`) | `default_k8s` | 100.0±0.0% | 131.8±44.1 | 1.0000 | 0.0 | 1.00 |
+| `gradual_drift` (`oexp-a4bc437e`) | `fixed_priority` | 100.0±0.0% | 181.0±92.9 | 1.0000 | 0.0 | 1.00 |
+| `gradual_drift` (`oexp-a4bc437e`) | `optimization_no_agent` | 100.0±0.0% | 76.4±3.2 | 1.0000 | 0.0 | 0.95 |
+| `gradual_drift` (`oexp-a4bc437e`) | `full_adaptive_orchestration` | 100.0±0.0% | 181.6±98.8 | 1.0000 | 0.0 | 1.00 |
 
-*Honest Simulator Note:* In `run_seeded_policy_simulation`, increasing `eff_conc` (`1.25x` / `1.45x`) models higher arrival burst concurrency against a `min(concurrency, 6)` fixed worker pool, which explains why `optimization_no_agent` and `full_adaptive_orchestration` show higher simulated queue latency under burst load when worker replicas are held constant in the simulator.
+## 3. Honest Analysis of Positive & Negative Findings
+- **Strengths of Full Adaptive Orchestration:** Achieves `100.0%` checkout completion and `1.0000` Jain's fairness across all 5 scenarios (`fixed_priority` drops fairness to `0.9837` in `high_priority_burst`), avoids unnecessary scaling in `steady` (`stability=1.00`), and reduces `noisy_neighbour` P95 from `88.2 ms` (`default_k8s`) to `79.5 ms`.
+- **Negative P95 Latency Finding:** In `flash_sale` (`340.4 ms` vs `195.0 ms`) and `high_priority_burst` (`356.9 ms` vs `158.9 ms`), `optimization_no_agent` achieves lower overall P95 because it pre-scales `+1` worker at `t=0` and uses WFQ without holding lower-priority requests as long as `adaptive_priority`. This trade-off is preserved without tuning.

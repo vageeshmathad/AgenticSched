@@ -1,22 +1,17 @@
-# Phase 11 — Closed-Loop Control Architecture
+# Phase 11 — Closed-Loop Control Architecture (Phase 11.1 Hardened)
 
-## 1. 15-Stage Orchestration Lifecycle (`backend/app/orchestration/loop.py`)
-`run_closed_loop_cycle` and `evaluate_cycle_post_execution` coordinate Phases 4–10 across 15 persisted stages (`OrchestrationCycleRecord`):
-1. `observe` (Phase 4 Monitoring + Phase 9 Scheduler snapshot)
-2. `detect_condition` (Stability & hysteresis check via `check_stability_guards`)
-3. `predict_workload` (Phase 6 Forecasting)
-4. `assess_interference` (Phase 5 Interference matrix)
-5. `evaluate_scheduling` (Phase 9 active policy & checkout SLA compliance)
-6. `run_optimization` (Phase 7 via Phase 8 `run_decision_cycle`)
-7. `generate_recommendation` (Phase 8 `AgentRecommendationRecord`)
-8. `validate_constraints` (Phase 8 11-point validation)
-9. `create_execution_plan` (Phase 10 SHA-256 plan creation when `human_approved_execution` & approved rec)
-10. `obtain_human_approval` (Phase 10 HS256 JWT RBAC gate)
-11. `execute_approved_actions` (Phase 10 `ExecutionRunRecord`)
-12. `verify_k8s_state` (Live Deployment generation & pod readiness)
-13. `measure_post_performance` (Post-execution Phase 9 metrics)
-14. `compare_pre_post` (Pre/post delta + >20% workload confounder detection)
-15. `record_outcome` (Immutable cycle persistence)
+## 1. Atomic Cycle Reservation & Scope
+- `run_closed_loop_cycle` acquires a process-local `threading.Lock()` (`_ORCH_LOCK`), checks `idempotency_key`, checks active `"running"` rows against `max_concurrent_cycles`, and persists `OrchestrationCycleRecord(status="running")` **before** executing Stage 1 (`observe`).
+- **Concurrency Scope Limitation:** `_ORCH_LOCK` + SQLite row reservation guarantees atomic concurrency control within a **single** FastAPI/Uvicorn process; multi-worker or multi-pod deployments would require PostgreSQL `SELECT ... FOR UPDATE` or a Redis distributed lock.
 
-## 2. Crash & Restart Recovery
-`recover_interrupted_cycles(db)` automatically transitions any left-over `status="running"` cycles to `"interrupted"` on overview/cycle entry.
+## 2. Incremental Stage Persistence & Honest Statuses
+- `stages_json` is persisted incrementally after `observe`, `evaluate_scheduling`, `validate_constraints`, and `create_execution_plan`.
+- Cycle terminal statuses strictly match executed stages:
+  - `completed_observe_only`: Stages 1–5 completed, 6–14 skipped, 15 completed.
+  - `completed_recommendation_only`: Stages 1–8 completed, 9–14 skipped, 15 completed.
+  - `awaiting_approval`: Stages 1–10 completed/awaiting Phase 10 RBAC approval, 11–15 pending.
+  - `completed`: Full execution and post-execution evaluation completed.
+  - `interrupted`: Recovered after crash/restart without auto-replaying any execution action.
+
+## 3. Human-Approval Boundary
+- `POST /api/v1/orchestration/cycles/run` enforces verified `operator`/`admin` HS256 Bearer JWT (`401`/`403`, ignoring `X-Actor-Role`) whenever `control_mode == "human_approved_execution"`, and never bypasses Phase 10 `plan_hash` approval or `/api/v1/execution/plans/{id}/execute`.

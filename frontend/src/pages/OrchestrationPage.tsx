@@ -289,7 +289,11 @@ export function OrchestrationPage() {
                       {selectedCycle.control_mode}
                     </span>
                   </div>
-                  <Badge variant={selectedCycle.status === 'completed' ? 'actual' : 'synthetic'}>
+                  <Badge
+                    variant={
+                      selectedCycle.status.startsWith('completed') ? 'actual' : 'synthetic'
+                    }
+                  >
                     {selectedCycle.status}
                   </Badge>
                 </div>

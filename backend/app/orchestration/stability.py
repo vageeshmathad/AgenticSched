@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -23,18 +24,34 @@ def _ensure_utc(dt: datetime) -> datetime:
     return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
 
 
-def recover_interrupted_cycles(db: Session) -> int:
-    """Safely mark any left-over 'running' cycles from an interrupted process as 'interrupted'."""
-    stale = db.scalars(
-        select(OrchestrationCycleRecord).where(OrchestrationCycleRecord.status == "running")
-    ).all()
+def recover_interrupted_cycles(db: Session, *, exclude_cycle_id: str | None = None) -> int:
+    """Mark left-over 'running' cycles as 'interrupted' without auto-replaying execution."""
+    stmt = select(OrchestrationCycleRecord).where(OrchestrationCycleRecord.status == "running")
+    if exclude_cycle_id:
+        stmt = stmt.where(OrchestrationCycleRecord.id != exclude_cycle_id)
+    stale = db.scalars(stmt).all()
     if not stale:
         return 0
     now = datetime.now(UTC)
     for row in stale:
+        stages = json.loads(row.stages_json or "[]")
+        stages.append(
+            {
+                "stage_order": len(stages) + 1,
+                "stage_name": "recovery_decision",
+                "status": "interrupted",
+                "evidence_ref": row.execution_plan_id or row.recommendation_id,
+                "detail": (
+                    "Recovered after process interruption; completed stages preserved; "
+                    "no execution actions auto-replayed."
+                ),
+                "timestamp": now.isoformat(),
+            }
+        )
+        row.stages_json = json.dumps(stages)
         row.status = "interrupted"
         row.completed_at = now
-        row.summary = f"{row.summary} [Recovered as interrupted after restart]".strip()
+        row.summary = f"{row.summary} [Recovered as interrupted; manual review required]".strip()
     db.commit()
     return len(stale)
 
@@ -46,11 +63,13 @@ def check_stability_guards(
     scenario: str,
     observed_latency_ms: float | None,
     bypass_cooldown: bool = False,
+    exclude_cycle_id: str | None = None,
 ) -> StabilityCheckResult:
     """Enforce concurrency cap, cooldown, hourly action budget, and steady-state hysteresis."""
-    running = db.scalars(
-        select(OrchestrationCycleRecord).where(OrchestrationCycleRecord.status == "running")
-    ).all()
+    stmt = select(OrchestrationCycleRecord).where(OrchestrationCycleRecord.status == "running")
+    if exclude_cycle_id:
+        stmt = stmt.where(OrchestrationCycleRecord.id != exclude_cycle_id)
+    running = db.scalars(stmt).all()
     if len(running) >= policy.max_concurrent_cycles:
         return StabilityCheckResult(
             allowed=False,
@@ -64,7 +83,13 @@ def check_stability_guards(
             select(OrchestrationCycleRecord)
             .where(
                 OrchestrationCycleRecord.status.in_(
-                    ["completed", "awaiting_approval", "executing"]
+                    [
+                        "completed",
+                        "completed_observe_only",
+                        "completed_recommendation_only",
+                        "awaiting_approval",
+                        "executing",
+                    ]
                 )
             )
             .order_by(desc(OrchestrationCycleRecord.started_at))
