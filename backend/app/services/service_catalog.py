@@ -210,16 +210,57 @@ SERVICE_CHAIN_BLUEPRINTS: list[ServiceChainBlueprint] = [
 ]
 
 
+def _pod_belongs_to_service(pod_name: str, service_id: str) -> bool:
+    """Match standard Kubernetes Deployment pod name (<service>-<rs>-<hash>)."""
+    if pod_name == service_id:
+        return True
+    if not pod_name.startswith(f"{service_id}-"):
+        return False
+    suffix = pod_name[len(service_id) + 1 :]
+    # Distinguish e.g. 'order-<hash>' vs another service sharing a prefix
+    parts = suffix.split("-")
+    return len(parts) >= 2
+
+
 def get_service_registry() -> ServiceRegistryResponse:
-    """Return planned microservice registry and service-chain topology for Phase 1."""
+    """Return microservice registry enriched with live Kubernetes deployment state."""
+    from app.services.cluster_service import probe_cluster
+
+    cluster = probe_cluster()
+    services_out: list[MicroserviceBlueprint] = []
+
+    if cluster.reachable:
+        ready_pods_by_svc: set[str] = set()
+        for svc in MICROSERVICE_BLUEPRINTS:
+            if any(
+                pod.ready and pod.phase == "Running" and _pod_belongs_to_service(pod.name, svc.id)
+                for pod in cluster.pods
+            ):
+                ready_pods_by_svc.add(svc.id)
+
+        for svc in MICROSERVICE_BLUEPRINTS:
+            services_out.append(svc.model_copy(update={"deployed": svc.id in ready_pods_by_svc}))
+
+        deployed_count = len(ready_pods_by_svc)
+        provenance = DataProvenance.ACTUAL if deployed_count > 0 else DataProvenance.BLUEPRINT
+        note = (
+            f"Live Kubernetes cluster '{cluster.context}' ({cluster.namespace}): "
+            f"{deployed_count}/{len(MICROSERVICE_BLUEPRINTS)} services ready."
+        )
+    else:
+        services_out = [svc.model_copy() for svc in MICROSERVICE_BLUEPRINTS]
+        deployed_count = 0
+        provenance = DataProvenance.BLUEPRINT
+        note = (
+            f"Cluster '{cluster.context}' unreachable; displaying architectural blueprint "
+            f"(0/{len(MICROSERVICE_BLUEPRINTS)} deployed)."
+        )
+
     return ServiceRegistryResponse(
-        deployed_count=0,
-        blueprint_count=len(MICROSERVICE_BLUEPRINTS),
-        services=MICROSERVICE_BLUEPRINTS,
+        deployed_count=deployed_count,
+        blueprint_count=len(services_out),
+        services=services_out,
         chains=SERVICE_CHAIN_BLUEPRINTS,
-        provenance=DataProvenance.BLUEPRINT,
-        note=(
-            "Phase 1 architectural blueprint only. Microservice deployment and live "
-            "chain instrumentation are scheduled for Phase 2."
-        ),
+        provenance=provenance,
+        note=note,
     )

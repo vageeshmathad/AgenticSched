@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ecommerce
+  labels:
+    app.kubernetes.io/part-of: agenticsched
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: ecommerce-critical
+value: 1000000
+globalDefault: false
+description: "Priority class for Checkout and API Gateway critical path services."
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: ecommerce-normal
+value: 100000
+globalDefault: false
+description: "Priority class for standard browse, auth, and user microservices."
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: ecommerce-background-low
+value: 1000
+globalDefault: false
+description: "Low-priority deferrable background worker workloads."

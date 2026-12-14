@@ -1,7 +1,7 @@
 # Development Status
 
 **Project:** Agentic AI-Driven Adaptive Service Chain Scheduling for Multi-User E-Commerce Workloads  
-**Current Phase:** Phase 1 — Professional Frontend and Backend Foundation (Completed, Verified, Ready for Phase 2 Approval)  
+**Current Phase:** Phase 2 — E-Commerce Microservices Environment (Completed, Verified, Ready for Phase 3 Approval)  
 **Last Updated:** 2026-12-14
 
 ---
@@ -11,8 +11,8 @@
 | Phase | Name | Status | Verification Gate |
 |-------|------|--------|-------------------|
 | Phase 0 | Repository Audit and Development Foundation | Completed | Approved |
-| Phase 1 | Professional Frontend and Backend Foundation | Completed | Levels 1–5 Verified (See Note on Browser UI) |
-| Phase 2 | E-Commerce Microservices Environment | Pending | Levels 1–5 |
+| Phase 1 | Professional Frontend and Backend Foundation | Completed | Approved |
+| Phase 2 | E-Commerce Microservices Environment | Completed | Levels 1–5 Verified |
 | Phase 3 | Workload Generation | Pending | Levels 1–5 |
 | Phase 4 | Monitoring and Observability | Pending | Levels 1–5 |
 | Phase 5 | Interference Measurement Engine | Pending | Levels 1–5 |
@@ -26,37 +26,27 @@
 
 ---
 
-## Completed in Phase 1
+## Completed in Phase 2
 
-- Initialized Git repository with `.gitignore`, `.env.example`, and `README.md`.
-- Created isolated Python virtual environment `backend/.venv` with pinned `backend/requirements.txt` and `backend/requirements-lock.txt`.
-- Implemented modular FastAPI backend (`backend/app/`) with:
-  - Config management (`pydantic-settings`), structured JSON logging (`python-json-logger`), SQLAlchemy `2.0.59` persistence, and uniform error handling (`AppError`, `NotFoundError`, `ValidationDomainError`, `RequestValidationError`).
-  - Live endpoints for `/api/v1/health`, `/api/v1/health/ready`, `/api/v1/system/status`, `/api/v1/system/phases`, `/api/v1/system/events`, `/api/v1/cluster/overview`, `/api/v1/cluster/probe`, `/api/v1/services/registry`, `/api/v1/services/chains`, `/api/v1/settings` (`GET`/`PUT`), plus honest `pending_phase` status contracts for Phases 3–11 modules.
-  - Real `psutil` host telemetry and honest `kubernetes` client probing (`retries=0`, `0.5s` connect timeout, 5s cache) without fabricating cluster nodes.
-- Implemented React + TypeScript + Vite + Tailwind CSS v4 + TanStack Query + Recharts + Lucide frontend (`frontend/src/`) with:
-  - Responsive enterprise dark-first shell (plus live dark/light theme switcher), all 14 required navigation routes, explicit data provenance badges (`actual`, `blueprint`, `unavailable`), and loading/empty/error/success states.
-  - Live Overview, Cluster Diagnostics, Microservices Registry (with tier filtering), Service Chains topology, Settings persistence form (client + server weight-sum validation), and Phase 3–11 module pages.
-- Verified with `ruff` (0 errors), `pytest` (16/16 passed), `tsc --noEmit` (0 errors), `vitest` (18/18 passed), `vite build` (succeeded), and live HTTP checks against `uvicorn` + `vite` proxy.
+- Verified Phase 1 UI design with actual browser screenshots (`Overview`, `Microservices`, `Live Monitoring`, `Agentic AI`, `Optimization Engine`).
+- Evaluated Google Online Boutique, Sock Shop, and TeaStore in [docs/PHASE_2_EVALUATION.md](file:///c:/Users/vagee/OneDrive/Desktop/CC%20project/docs/PHASE_2_EVALUATION.md) and confirmed architecture with user.
+- Provisioned dedicated 4-node Kind cluster `agenticsched` (`1` control-plane + `3` worker nodes) via [infra/kind/kind-cluster.yaml](file:///c:/Users/vagee/OneDrive/Desktop/CC%20project/infra/kind/kind-cluster.yaml), keeping pre-existing `kind` cluster untouched.
+- Built and loaded `agenticsched/ecommerce-svc:0.1.0` ([services/ecommerce/](file:///c:/Users/vagee/OneDrive/Desktop/CC%20project/services/ecommerce/Dockerfile)) and deployed all 14 microservices + `PriorityClass` tiers (`ecommerce-critical`, `ecommerce-normal`, `ecommerce-background-low`) in namespace `ecommerce` ([infra/k8s/namespace-and-priorities.yaml](file:///c:/Users/vagee/OneDrive/Desktop/CC%20project/infra/k8s/namespace-and-priorities.yaml), [infra/k8s/ecommerce-services.yaml](file:///c:/Users/vagee/OneDrive/Desktop/CC%20project/infra/k8s/ecommerce-services.yaml)).
+- Verified all 14 pods reached `1/1 Running` with `0` restarts and passed end-to-end tests across all 5 service chains (`Login`, `Browse`, `Cart`, `Checkout` with parallel `Payment[Sim] || Shipping`, and 4 `Background` operations) via Gateway NodePort `http://127.0.0.1:8080`.
+- Connected [service_catalog.py](file:///c:/Users/vagee/OneDrive/Desktop/CC%20project/backend/app/services/service_catalog.py) to live Kubernetes pod readiness (`14/14 deployed`, `provenance: actual`) and captured Phase 2 UI screenshots.
 
 ---
 
 ## Known Bugs & Environmental Limitations
 
-- **Docker Desktop & Kind Cluster Inactive (Phase 2 Prerequisite):** `kind-kind` remains unreachable (`127.0.0.1:50224`) until Docker Desktop is started in Phase 2.
-- **Windows Application Control Policy (`Smart App Control`):** Blocks certain unsigned native binaries on this machine (`pytest.exe` wrapper, `SQLAlchemy 2.1.x` `_util_cy.pyd`, `@rollup/rollup-win32-x64-msvc.node`, and global `torch_python.dll`). Mitigated cleanly in Phase 1 using `python -m pytest`, `sqlalchemy==2.0.59`, and npm `overrides` to `@rollup/wasm-node`.
-- **Chrome DevTools Remote Debugging Disabled:** Automated browser screenshot capture (`browser` subagent) could not attach because Chrome remote debugging (`DevToolsActivePort`) is not enabled on the host. Live Vite + FastAPI runtime was verified via HTTP requests and JSDOM/RTL component/route rendering tests.
+- **Docker Desktop Session Dependency:** On this Windows host, Docker Desktop (`com.docker.backend.exe`) must remain running for `kind-agenticsched` (`127.0.0.1:8080`) and Kubernetes API probes to remain reachable.
+- **In-Pod State Stores:** Phase 2 microservices keep lightweight in-pod dictionaries (`CARTS`, `INVENTORY_STOCK`, `ORDERS`, `BACKGROUND_JOBS`) per replica; shared external state / database backing can be added if multi-replica cart consistency is needed in later phases.
+- **No Prometheus Scraping Yet:** `/metrics` instrumentation and Prometheus/cAdvisor/Node Exporter deployment are intentionally deferred to Phase 4.
 
 ---
 
-## Next Tasks (Upon Phase 1 Approval -> Phase 2)
+## Next Tasks (Upon Phase 2 Approval -> Phase 3)
 
-1. Start Docker Desktop and provision a multi-node Kind cluster (`1` control-plane + `3` worker nodes) under `infra/kind/`.
-2. Evaluate lightweight e-commerce microservice architectures and deploy all 5 service chains (Login, Browse, Cart, Checkout with parallel Payment[Sim]+Shipping, Background jobs) in namespace `ecommerce`.
-3. Add Kubernetes readiness/health checks and end-to-end chain request tests.
-
----
-
-## Architecture Decisions
-
-See [ARCHITECTURE.md](file:///c:/Users/vagee/OneDrive/Desktop/CC%20project/ARCHITECTURE.md) (`ADR-001` through `ADR-006`).
+1. Build configurable Locust + synthetic workload generator (`workloads/` + FastAPI workload management service).
+2. Support user-flow mixes (browse, search, login, cart, checkout, order tracking, background jobs) and resource stressors (CPU, memory, I/O, network).
+3. Implement steady, flash-sale, burst, high-checkout, noisy-neighbour, and gradual-drift scenarios with UI controls and execution logs.

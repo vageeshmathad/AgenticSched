@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./agenticsched.db"
 
     kube_namespace: str = "ecommerce"
-    kube_context: str = "kind-kind"
+    kube_context: str = "kind-agenticsched"
     prometheus_url: str = "http://localhost:9090"
 
     llm_provider: Literal["rule_fallback", "openai", "gemini", "anthropic", "ollama"] = (

@@ -30,14 +30,16 @@ PHASE_CATALOG: list[PhaseStatusItem] = [
     PhaseStatusItem(
         phase=1,
         name="Frontend & Backend Foundation",
-        status="in_progress",
+        status="completed",
         summary="FastAPI modular control plane and 14-route React TypeScript enterprise shell.",
     ),
     PhaseStatusItem(
         phase=2,
         name="E-Commerce Microservices Environment",
-        status="pending",
-        summary="Deploy service chains on Kind cluster with simulated payment.",
+        status="completed",
+        summary=(
+            "14-service e-commerce suite deployed on 4-node Kind cluster with simulated payment."
+        ),
     ),
     PhaseStatusItem(
         phase=3,
@@ -170,7 +172,7 @@ def get_system_status(db: Session) -> SystemStatusResponse:
         app_name=settings.app_name,
         version=settings.app_version,
         environment=settings.app_env,
-        current_phase=1,
+        current_phase=2,
         uptime_seconds=get_uptime_seconds(),
         database_connected=db_ok,
         kubernetes_reachable=cluster.reachable,

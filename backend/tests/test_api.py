@@ -24,7 +24,7 @@ def test_system_status_and_phases(test_client: TestClient) -> None:
     resp = test_client.get("/api/v1/system/status")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["current_phase"] == 1
+    assert data["current_phase"] == 2
     assert data["database_connected"] is True
     assert data["provenance"] == "actual"
     assert len(data["phases"]) == 13
@@ -33,7 +33,7 @@ def test_system_status_and_phases(test_client: TestClient) -> None:
     phases = test_client.get("/api/v1/system/phases")
     assert phases.status_code == 200
     assert phases.json()[0]["status"] == "completed"
-    assert phases.json()[1]["status"] == "in_progress"
+    assert phases.json()[1]["status"] == "completed"
 
 
 def test_cluster_probe_honestly_reports_unreachable_without_mocking(
@@ -74,7 +74,29 @@ def test_cluster_probe_honestly_reports_unreachable_without_mocking(
     assert any(ev["event_type"] == "cluster_probe" for ev in events)
 
 
-def test_service_registry_and_chains(test_client: TestClient) -> None:
+def test_service_registry_and_chains(test_client: TestClient, monkeypatch) -> None:
+    from datetime import UTC, datetime
+
+    from app.schemas.common import ClusterOverviewResponse, ClusterPodOut, DataProvenance
+    from app.services import cluster_service
+
+    def fake_offline(force: bool = False) -> ClusterOverviewResponse:
+        return ClusterOverviewResponse(
+            reachable=False,
+            context="kind-agenticsched",
+            namespace="ecommerce",
+            cluster_status="unreachable",
+            message="offline",
+            node_count=0,
+            pod_count=0,
+            nodes=[],
+            pods=[],
+            checked_at=datetime.now(UTC),
+            provenance=DataProvenance.UNAVAILABLE,
+        )
+
+    monkeypatch.setattr(cluster_service, "probe_cluster", fake_offline)
+
     reg = test_client.get("/api/v1/services/registry")
     assert reg.status_code == 200
     payload = reg.json()
@@ -86,6 +108,45 @@ def test_service_registry_and_chains(test_client: TestClient) -> None:
     checkout = next(c for c in payload["chains"] if c["id"] == "checkout")
     assert checkout["priority_class"] == "critical"
     assert any(edge["parallel_group"] == "checkout-settlement" for edge in checkout["edges"])
+
+    def fake_online(force: bool = False) -> ClusterOverviewResponse:
+        return ClusterOverviewResponse(
+            reachable=True,
+            context="kind-agenticsched",
+            namespace="ecommerce",
+            cluster_status="connected",
+            message="ok",
+            node_count=4,
+            pod_count=2,
+            nodes=[],
+            pods=[
+                ClusterPodOut(
+                    name="gateway-55c7578f77-p9vhp",
+                    namespace="ecommerce",
+                    node_name="agenticsched-worker2",
+                    phase="Running",
+                    ready=True,
+                ),
+                ClusterPodOut(
+                    name="payment-7699467f88-vdz2p",
+                    namespace="ecommerce",
+                    node_name="agenticsched-worker3",
+                    phase="Running",
+                    ready=True,
+                ),
+            ],
+            checked_at=datetime.now(UTC),
+            provenance=DataProvenance.ACTUAL,
+        )
+
+    monkeypatch.setattr(cluster_service, "probe_cluster", fake_online)
+    live_reg = test_client.get("/api/v1/services/registry")
+    assert live_reg.status_code == 200
+    live_payload = live_reg.json()
+    assert live_payload["deployed_count"] == 2
+    assert live_payload["provenance"] == "actual"
+    gw = next(s for s in live_payload["services"] if s["id"] == "gateway")
+    assert gw["deployed"] is True
 
 
 def test_settings_persistence_and_weight_validation(test_client: TestClient) -> None:
