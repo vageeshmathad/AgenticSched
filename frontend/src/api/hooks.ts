@@ -5,6 +5,7 @@ import type {
   ForecastRunRequest,
   InterferenceExperimentStartRequest,
   OptimizationRunRequest,
+  OrchestrationPolicyConfig,
   PlatformSettingsPayload,
   SchedulingExperimentRunPayload,
   SchedulingPolicyConfig,
@@ -31,6 +32,7 @@ export const queryKeys = {
   agent: ['agent'] as const,
   scheduling: ['scheduling'] as const,
   execution: ['execution'] as const,
+  orchestration: ['orchestration'] as const,
   module: (name: string) => ['module', name] as const,
 }
 
@@ -406,6 +408,63 @@ export function useDecideRollbackMutation() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.execution })
       void qc.invalidateQueries({ queryKey: queryKeys.cluster })
+    },
+  })
+}
+
+export function useOrchestrationOverviewQuery() {
+  return useQuery({
+    queryKey: queryKeys.orchestration,
+    queryFn: apiClient.getOrchestrationOverview,
+    refetchInterval: 10_000,
+  })
+}
+
+export function useUpdateOrchestrationPolicyMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      payload,
+      bearerToken,
+    }: {
+      payload: OrchestrationPolicyConfig
+      bearerToken: string
+    }) => apiClient.updateOrchestrationPolicy(payload, bearerToken),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.orchestration })
+    },
+  })
+}
+
+export function useRunOrchestrationCycleMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: {
+      scenario: string
+      trigger_type: string
+      target_deployment?: string
+      bypass_cooldown?: boolean
+    }) => apiClient.runOrchestrationCycle(payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.orchestration })
+      void qc.invalidateQueries({ queryKey: queryKeys.agent })
+      void qc.invalidateQueries({ queryKey: queryKeys.execution })
+    },
+  })
+}
+
+export function useRunOrchestrationExperimentMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: {
+      scenario: string
+      request_count: number
+      concurrency: number
+      seed: number
+      repeat_seeds: number
+    }) => apiClient.runOrchestrationExperiment(payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.orchestration })
     },
   })
 }

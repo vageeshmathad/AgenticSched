@@ -26,37 +26,4 @@ def _pending_module(
     )
 
 
-@router.get("/experiments/status", response_model=ModuleStatusResponse)
-def get_experiments_status() -> ModuleStatusResponse:
-    return _pending_module(
-        module="experiments",
-        title="Experiment Runner",
-        target_phase=11,
-        message=(
-            "Reproducible multi-policy benchmark runner activates in Phase 11. "
-            "Unrun experiments remain marked pending."
-        ),
-        capabilities=[
-            "8 scheduling baselines vs Agentic AI scheduler",
-            "5 standardized workload scenarios with fixed random seeds",
-            "Repeatable runs with execution tracking",
-        ],
-    )
-
-
-@router.get("/evaluation/status", response_model=ModuleStatusResponse)
-def get_evaluation_status() -> ModuleStatusResponse:
-    return _pending_module(
-        module="evaluation",
-        title="Evaluation & Research Reports",
-        target_phase=11,
-        message=(
-            "Statistical comparison tables, confidence intervals, and CSV/JSON exports "
-            "activate in Phase 11."
-        ),
-        capabilities=[
-            "Mean/P95 latency, SLA violation, checkout success, interference & cost metrics",
-            "Confidence intervals across repeated seeded runs",
-            "CSV and JSON report export",
-        ],
-    )
+# All Phase 0-11 modules are now served by dedicated routers.

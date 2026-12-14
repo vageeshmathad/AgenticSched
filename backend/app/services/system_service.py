@@ -95,7 +95,7 @@ PHASE_CATALOG: list[PhaseStatusItem] = [
     PhaseStatusItem(
         phase=11,
         name="Experimentation & Evaluation",
-        status="pending",
+        status="completed",
         summary="8 scheduling policies x 5 scenarios with statistical summaries.",
     ),
     PhaseStatusItem(
@@ -175,7 +175,7 @@ def get_system_status(db: Session) -> SystemStatusResponse:
         app_name=settings.app_name,
         version=settings.app_version,
         environment=settings.app_env,
-        current_phase=10,
+        current_phase=11,
         uptime_seconds=get_uptime_seconds(),
         database_connected=db_ok,
         kubernetes_reachable=cluster.reachable,

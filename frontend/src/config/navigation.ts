@@ -102,17 +102,15 @@ export const NAVIGATION_ITEMS: NavItem[] = [
   },
   {
     path: '/experiments',
-    label: 'Experiments',
+    label: 'Orchestration & Experiments',
     section: 'Research & Config',
     icon: FlaskConical,
-    phaseBadge: 'P11',
   },
   {
     path: '/evaluation',
     label: 'Evaluation & Reports',
     section: 'Research & Config',
     icon: BarChart3,
-    phaseBadge: 'P11',
   },
   {
     path: '/settings',

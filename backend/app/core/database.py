@@ -31,6 +31,7 @@ def init_db(target_engine: Engine | None = None) -> None:
         interference,
         monitoring,
         optimization,
+        orchestration,
         platform,
         scheduling,
         workload,

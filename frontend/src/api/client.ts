@@ -18,6 +18,10 @@ import type {
   InterferenceOverviewResponse,
   ModuleStatusResponse,
   MonitoringOverviewResponse,
+  OrchestrationCycleOut,
+  OrchestrationExperimentOut,
+  OrchestrationOverviewResponse,
+  OrchestrationPolicyConfig,
   OptimizationOverviewResponse,
   OptimizationRunDetailOut,
   OptimizationRunRequest,
@@ -238,5 +242,36 @@ export const apiClient = {
         ? { Authorization: `Bearer ${bearerToken.trim()}` }
         : undefined,
       body: JSON.stringify({ comment: comment || null }),
+    }),
+  getOrchestrationOverview: () =>
+    requestJson<OrchestrationOverviewResponse>('/orchestration/overview'),
+  updateOrchestrationPolicy: (payload: OrchestrationPolicyConfig, bearerToken: string) =>
+    requestJson<OrchestrationPolicyConfig>('/orchestration/policies', {
+      method: 'PUT',
+      headers: bearerToken.trim()
+        ? { Authorization: `Bearer ${bearerToken.trim()}` }
+        : undefined,
+      body: JSON.stringify(payload),
+    }),
+  runOrchestrationCycle: (payload: {
+    scenario: string
+    trigger_type: string
+    target_deployment?: string
+    bypass_cooldown?: boolean
+  }) =>
+    requestJson<OrchestrationCycleOut>('/orchestration/cycles/run', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  runOrchestrationExperiment: (payload: {
+    scenario: string
+    request_count: number
+    concurrency: number
+    seed: number
+    repeat_seeds: number
+  }) =>
+    requestJson<OrchestrationExperimentOut>('/orchestration/experiments/run', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     }),
 }

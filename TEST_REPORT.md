@@ -5,6 +5,19 @@
 
 ---
 
+## Phase 11 — Adaptive Scheduling Orchestration Verification Results
+
+| Level | Check / Suite | Command | Result | Scope & Notes |
+|-------|---------------|---------|--------|---------------|
+| Level 2 (Static) | Python lint (`backend`) | `backend\.venv\Scripts\python.exe -m ruff check backend` | **Passed** (`All checks passed!`) | Clean across `orchestration/`, `models/orchestration.py`, `schemas/orchestration.py`, `routers/orchestration.py`, and `test_orchestration.py`. |
+| Level 2 (Static) | Frontend TypeScript | `cd frontend; npm run typecheck` | **Passed** (`0` errors) | Verified all Phase 11 types, API client, hooks, and `OrchestrationPage.tsx`. |
+| Level 3 (Unit) | Microservice unit tests | `..\..\backend\.venv\Scripts\python.exe -m pytest tests -v` (in `services\ecommerce`) | **4/4 Passed** (`0.93s`) | Handler, simulated payment, stressor, and atomic stock checks. |
+| Level 3 & 4 (Unit, Recovery & Live Integration) | Full Backend + Live Kind + Phase 11 Suite | `backend\.venv\Scripts\python.exe -m pytest backend -v` | **48/48 Passed** (`151.69s`) | Includes `test_orchestration.py` (`observe_only` default, idempotency deduplication, cooldown, RBAC `401`/`403`, interrupted-cycle recovery, >20% confounder detection, 4-strategy benchmark & CSV export) plus all Phases 1–10 regression & live Kind tests. |
+| Level 3 & 4 (Frontend) | Frontend Vitest + Vite Production Build | `cd frontend; npm test -- --run; npm run build` | **28/28 Passed** (`11.08s`) + Build OK (`11.48s`) | Covers all 15 routes including `/experiments` & `/evaluation` (`OrchestrationPage.tsx`). |
+| Level 5 (Runtime) | Live Cycle, 5-Scenario Benchmark & Browser Inspection | `run_p11_bench.py` + `http://localhost:5173/experiments` | **Passed** (`ocyc-d33b9596` 15 stages, 5 scenarios x 4 strategies) | Inspected `phase11-orchestration-top.png` and `phase11-orchestration-full.png`. |
+
+---
+
 ## Phase 10 — Controlled Kubernetes Execution Verification Results
 
 | Level | Check / Suite | Command | Result | Scope & Notes |

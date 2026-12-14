@@ -1,6 +1,5 @@
 """API integration tests for Phase 1 FastAPI endpoints."""
 
-import pytest
 from fastapi.testclient import TestClient
 
 
@@ -24,7 +23,7 @@ def test_system_status_and_phases(test_client: TestClient) -> None:
     resp = test_client.get("/api/v1/system/status")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["current_phase"] == 10
+    assert data["current_phase"] == 11
     assert data["database_connected"] is True
     assert data["provenance"] == "actual"
     assert len(data["phases"]) == 13
@@ -174,22 +173,10 @@ def test_settings_persistence_and_weight_validation(test_client: TestClient) -> 
     assert err["code"] == "validation_error"
 
 
-@pytest.mark.parametrize(
-    ("endpoint", "expected_phase"),
-    [
-        ("/api/v1/experiments/status", 11),
-        ("/api/v1/evaluation/status", 11),
-    ],
-)
-def test_pending_phase_modules_return_honest_unavailable_status(
-    test_client: TestClient,
-    endpoint: str,
-    expected_phase: int,
-) -> None:
-    resp = test_client.get(endpoint)
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body["status"] == "pending_phase"
-    assert body["target_phase"] == expected_phase
-    assert body["data_provenance"] == "unavailable"
-    assert body["items"] == []
+def test_phase11_orchestration_modules_are_active(test_client: TestClient) -> None:
+    for endpoint in ("/api/v1/experiments/status", "/api/v1/evaluation/status"):
+        resp = test_client.get(endpoint)
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["status"] == "active"
+        assert body["target_phase"] == 11

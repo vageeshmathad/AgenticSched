@@ -1295,3 +1295,99 @@ export interface ExecutionOverviewResponse {
   rollbacks: ExecutionRollbackOut[]
   audits: ExecutionAuditOut[]
 }
+
+export type ControlModeLiteral = 'observe_only' | 'recommendation_only' | 'human_approved_execution'
+
+export interface OrchestrationPolicyConfig {
+  control_mode: ControlModeLiteral
+  periodic_interval_sec: number
+  cooldown_sec: number
+  min_observation_sec: number
+  hysteresis_cpu_delta_pct: number
+  hysteresis_latency_delta_ms: number
+  min_improvement_ratio: number
+  max_actions_per_hour: number
+  rollback_cooldown_sec: number
+  max_concurrent_cycles: number
+}
+
+export interface OrchestrationStageOut {
+  stage_order: number
+  stage_name: string
+  status: string
+  evidence_ref: string | null
+  detail: string
+  timestamp: string
+}
+
+export interface OrchestrationCycleOut {
+  id: string
+  idempotency_key: string | null
+  trigger_type: string
+  scenario: string
+  control_mode: ControlModeLiteral
+  status: string
+  current_stage: string
+  stages: OrchestrationStageOut[]
+  pre_metrics: Record<string, unknown>
+  post_metrics: Record<string, unknown>
+  outcome_comparison: Record<string, unknown>
+  warnings: string[]
+  workload_confounder_detected: boolean
+  decision_id: string | null
+  recommendation_id: string | null
+  execution_plan_id: string | null
+  execution_run_id: string | null
+  summary: string
+  started_at: string
+  completed_at: string | null
+}
+
+export interface OrchestrationBenchmarkMetricOut {
+  experiment_id: string
+  scenario: string
+  strategy: string
+  sample_count: number
+  checkout_success_mean: number
+  checkout_success_std: number
+  p95_latency_mean_ms: number
+  p95_latency_std_ms: number
+  p99_latency_mean_ms: number
+  sla_violation_rate_mean: number
+  throughput_rps_mean: number
+  jains_fairness_mean: number
+  starvation_incidents_mean: number
+  resource_efficiency_score: number
+  interference_score: number
+  scaling_actions_count: number
+  execution_overhead_ms: number
+  stability_score: number
+  rollback_count: number
+}
+
+export interface OrchestrationExperimentOut {
+  id: string
+  scenario: string
+  seed: number
+  repeat_seeds: number
+  request_count: number
+  concurrency: number
+  provenance: DataProvenance
+  status: string
+  created_at: string
+  metrics: OrchestrationBenchmarkMetricOut[]
+}
+
+export interface OrchestrationOverviewResponse {
+  status: string
+  policy: OrchestrationPolicyConfig
+  provenance: DataProvenance
+  active_cycles: number
+  completed_cycles: number
+  interrupted_recovered: intOrNumber
+  latest_cycle: OrchestrationCycleOut | null
+  cycles: OrchestrationCycleOut[]
+  experiments: OrchestrationExperimentOut[]
+  latest_comparison: OrchestrationBenchmarkMetricOut[]
+  notes: string[]
+}

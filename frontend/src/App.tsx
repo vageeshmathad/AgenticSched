@@ -10,8 +10,8 @@ import { InterferencePage } from '@/pages/InterferencePage'
 import { MicroservicesPage } from '@/pages/MicroservicesPage'
 import { MonitoringPage } from '@/pages/MonitoringPage'
 import { OptimizationPage } from '@/pages/OptimizationPage'
+import { OrchestrationPage } from '@/pages/OrchestrationPage'
 import { OverviewPage } from '@/pages/OverviewPage'
-import { PendingEnginePage } from '@/pages/PendingEnginePage'
 import { RequestSchedulingPage } from '@/pages/RequestSchedulingPage'
 import { ServiceChainsPage } from '@/pages/ServiceChainsPage'
 import { SettingsPage } from '@/pages/SettingsPage'
@@ -43,24 +43,8 @@ export function AppRoutes() {
         <Route path="/agentic-ai" element={<AgenticAiPage />} />
         <Route path="/scheduling" element={<RequestSchedulingPage />} />
         <Route path="/execution" element={<ExecutionControlPage />} />
-        <Route
-          path="/experiments"
-          element={
-            <PendingEnginePage
-              moduleKey="experiments"
-              subtitle="Seeded multi-policy benchmarking across standardized e-commerce traffic scenarios."
-            />
-          }
-        />
-        <Route
-          path="/evaluation"
-          element={
-            <PendingEnginePage
-              moduleKey="evaluation"
-              subtitle="Statistical comparisons, confidence intervals, and CSV/JSON research exports."
-            />
-          }
-        />
+        <Route path="/experiments" element={<OrchestrationPage />} />
+        <Route path="/evaluation" element={<OrchestrationPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

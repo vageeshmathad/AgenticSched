@@ -768,6 +768,52 @@ const mockResponses: Record<string, unknown> = {
     rollbacks: [],
     audits: [],
   },
+  '/api/v1/orchestration/overview': {
+    status: 'active',
+    policy: {
+      control_mode: 'observe_only',
+      periodic_interval_sec: 60,
+      cooldown_sec: 30,
+      min_observation_sec: 10,
+      hysteresis_cpu_delta_pct: 8,
+      hysteresis_latency_delta_ms: 40,
+      min_improvement_ratio: 0.05,
+      max_actions_per_hour: 6,
+      rollback_cooldown_sec: 60,
+      max_concurrent_cycles: 1,
+    },
+    provenance: 'synthetic',
+    active_cycles: 0,
+    completed_cycles: 1,
+    interrupted_recovered: 0,
+    latest_cycle: null,
+    cycles: [],
+    experiments: [],
+    latest_comparison: [
+      {
+        experiment_id: 'oexp-demo1',
+        scenario: 'flash_sale',
+        strategy: 'full_adaptive_orchestration',
+        sample_count: 3,
+        checkout_success_mean: 0.991,
+        checkout_success_std: 0.004,
+        p95_latency_mean_ms: 142.5,
+        p95_latency_std_ms: 8.2,
+        p99_latency_mean_ms: 185.0,
+        sla_violation_rate_mean: 0.009,
+        throughput_rps_mean: 24.5,
+        jains_fairness_mean: 0.9612,
+        starvation_incidents_mean: 0.0,
+        resource_efficiency_score: 0.91,
+        interference_score: 0.04,
+        scaling_actions_count: 1.0,
+        execution_overhead_ms: 185.0,
+        stability_score: 0.96,
+        rollback_count: 0.0,
+      },
+    ],
+    notes: [],
+  },
 }
 
 function renderAt(path: string) {
@@ -953,6 +999,17 @@ describe('AgenticSched Phase 1 Frontend', () => {
       screen.getByRole('heading', { level: 1, name: 'Execution Control Center' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Create Execution Plan/i })).toBeInTheDocument()
+  })
+
+  it('renders Adaptive Orchestration & Evaluation center', async () => {
+    renderAt('/experiments')
+    await waitFor(() => {
+      expect(screen.getByText('0.9612')).toBeInTheDocument()
+    })
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Adaptive Orchestration & Evaluation' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Run 4-Strategy Benchmark/i })).toBeInTheDocument()
   })
 
   it.each(NAVIGATION_ITEMS.map((item) => [item.label, item.path]))(
