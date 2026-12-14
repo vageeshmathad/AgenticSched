@@ -5,13 +5,13 @@
 
 ---
 
-## Phase 3 — Workload Generation & Shared-State Verification Results
+## Phase 4 — Monitoring and Observability Verification Results
 
 | Level | Check / Suite | Command | Result | Scope & Notes |
 |-------|---------------|---------|--------|---------------|
-| Level 2 (Static) | Python lint (`backend`, `services/ecommerce`, `workloads`) | `backend\.venv\Scripts\python.exe -m ruff check backend services\ecommerce workloads` | **Passed** (`All checks passed!`) | Zero lint errors across all Python modules and tests. |
-| Level 2 (Static) | Frontend TypeScript | `cd frontend; npm run typecheck` | **Passed** (`0` errors) | Strict typechecking with Phase 3 workload types and `WorkloadsPage`. |
-| Level 3 (Unit) | Microservice + Redis Consistency Unit Tests | `backend\.venv\Scripts\python.exe -m pytest tests -v` (in `services/ecommerce`) | **4/4 Passed** (`0.79s`) | Simulated payment, 401 cart auth, CPU/memory/I/O stressor profiles, and 6-way concurrent atomic stock test preventing overselling (`STATE_BACKEND=memory`). |
-| Level 3 & 4 (Unit & Live Integration) | Backend + Live Kind + Docker Locust Suite | `backend\.venv\Scripts\python.exe -m pytest backend -v` | **20/20 Passed** (`16.37s`) | Includes scenario curves & safety caps, start/stop/conflict/validation API tests, live 4-user concurrent Redis cart+checkout+order-tracking + 4 stressor profiles against `127.0.0.1:8080`, and live `agenticsched/locust-runner:0.1.0` container start/poll/stop integration test. |
-| Level 3 & 4 (Frontend) | Frontend Vitest + Vite Production Build | `cd frontend; npm test; npm run build` | **19/19 Passed** + Build OK (`9.97s`) | Verified all 14 routes, Settings validation, and Workload Management UI + client-side user cap validation. |
-| Level 5 (Runtime) | Live `noisy_neighbour` Locust E2E & UI Screenshots | `POST /api/v1/workloads/start` (`6` users, `12s`, `seed=101`) + headless Chrome | **Passed** (`179` reqs, `14.69 RPS`, `P95 210.0 ms`, `0.0%` errors) | Verified all 7 user classes + all 4 background jobs live against Kind pods, and captured `phase3-workloads-running.png` and `phase3-workloads-completed.png`. |
+| Level 2 (Static) | Python lint (`backend`, `services/ecommerce`, `workloads`) | `backend\.venv\Scripts\python.exe -m ruff check backend services\ecommerce workloads` | **Passed** (`All checks passed!`) | Clean across all monitoring, collector, API, and test modules. |
+| Level 2 (Static) | Frontend TypeScript | `cd frontend; npm run typecheck` | **Passed** (`0` errors) | Verified all Phase 4 monitoring types and `MonitoringPage.tsx`. |
+| Level 3 (Unit) | Microservice unit tests | `backend\.venv\Scripts\python.exe -m pytest tests -v` (in `services\ecommerce`) | **4/4 Passed** (`0.84s`) | Handler, simulated payment, stressor, and atomic stock checks. |
+| Level 3 & 4 (Unit & Live Integration) | Backend + Live Kind + Prometheus + Locust Suite | `backend\.venv\Scripts\python.exe -m pytest backend -v` | **23/23 Passed** (`24.98s`) | Includes `safe_float` NaN/Inf unit tests, offline Prometheus `unavailable` check, mocked SQLite persistence & all 10 monitoring endpoints, and live `test_live_prometheus_targets_and_real_metrics_collection` verifying `31/31` targets UP, `4` nodes, `15` pods, and real PromQL metrics. |
+| Level 3 & 4 (Frontend) | Frontend Vitest + Vite Production Build | `cd frontend; npm test; npm run build` | **20/20 Passed** + Build OK (`9.13s`) | Covers all 14 routes, Settings, Workloads, and Live Monitoring UI. |
+| Level 5 (Runtime) | Live Prometheus + Locust + Headless Chrome Screenshots | `POST /api/v1/workloads/start` (`steady`, 6 users, 12s) + `POST /api/v1/monitoring/collect` | **Passed** (`31/31` UP, `0.2s` scrape age, `338` reqs, `54.08ms` mean, `176.92ms` P95, `0.0%` err) | Verified live telemetry across all 5 service chains and 16 service edges; captured & inspected `phase4-overview.png`, `phase4-monitoring-top.png`, `phase4-monitoring-full.png`. |

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/api/client'
-import type { PlatformSettingsPayload, WorkloadStartRequest } from '@/types/api'
+import type { PlatformSettingsPayload, TimeWindow, WorkloadStartRequest } from '@/types/api'
 
 export const queryKeys = {
   health: ['health'] as const,
@@ -11,6 +11,7 @@ export const queryKeys = {
   chains: ['chains'] as const,
   settings: ['settings'] as const,
   workloads: ['workloads'] as const,
+  monitoring: (window: TimeWindow) => ['monitoring', window] as const,
   module: (name: string) => ['module', name] as const,
 }
 
@@ -106,6 +107,24 @@ export function useStopWorkloadMutation() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.workloads })
       void qc.invalidateQueries({ queryKey: queryKeys.systemStatus })
+    },
+  })
+}
+
+export function useMonitoringOverviewQuery(window: TimeWindow, autoRefresh: boolean) {
+  return useQuery({
+    queryKey: queryKeys.monitoring(window),
+    queryFn: () => apiClient.getMonitoringOverview(window),
+    refetchInterval: autoRefresh ? 10_000 : false,
+  })
+}
+
+export function useCollectMonitoringMutation(window: TimeWindow) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiClient.collectMonitoringSnapshot(window),
+    onSuccess: (data) => {
+      qc.setQueryData(queryKeys.monitoring(window), data)
     },
   })
 }

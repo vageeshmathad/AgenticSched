@@ -62,7 +62,6 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     label: 'Live Monitoring',
     section: 'Telemetry & Intelligence',
     icon: Activity,
-    phaseBadge: 'P4',
   },
   {
     path: '/interference',

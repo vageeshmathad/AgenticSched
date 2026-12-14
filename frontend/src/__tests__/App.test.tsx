@@ -163,6 +163,111 @@ const mockResponses: Record<string, unknown> = {
     },
     provenance: 'synthetic',
   },
+  '/api/v1/monitoring/overview': {
+    window: '5m',
+    provenance: 'actual',
+    freshness: {
+      prometheus_reachable: true,
+      prometheus_url: 'http://localhost:9090',
+      targets_up: 31,
+      targets_down: 0,
+      targets_total: 31,
+      latest_scrape_age_sec: 3.2,
+      fresh: true,
+      collected_at: '2026-12-14T00:00:00Z',
+      warnings: [],
+    },
+    cluster_summary: {
+      window: '5m',
+      total_requests: 250,
+      throughput_rps: 5.4,
+      mean_latency_ms: 42.1,
+      p95_latency_ms: 95.3,
+      error_count: 0,
+      error_rate: 0,
+      provenance: 'actual',
+    },
+    cluster_cpu_percent: 18.5,
+    cluster_memory_percent: 31.2,
+    cluster_network_rx_bps: 42000,
+    cluster_network_tx_bps: 38000,
+    nodes: [
+      {
+        node: 'agenticsched-worker',
+        role: 'worker',
+        ready: true,
+        cpu_percent: 18.5,
+        memory_percent: 31.2,
+        memory_used_mb: 5000,
+        memory_total_mb: 16000,
+        network_rx_bps: 12000,
+        network_tx_bps: 10000,
+        disk_read_bps: 500,
+        disk_write_bps: 1200,
+      },
+    ],
+    pods: [
+      {
+        pod: 'gateway-abc-123',
+        service: 'gateway',
+        node: 'agenticsched-worker',
+        phase: 'Running',
+        ready: true,
+        restarts: 0,
+        cpu_cores: 0.012,
+        memory_mb: 44.2,
+        network_rx_bps: 2000,
+        network_tx_bps: 2100,
+        fs_read_bps: 0,
+        fs_write_bps: 0,
+      },
+    ],
+    services: [],
+    chains: [
+      {
+        chain: 'checkout',
+        priority_class: 'critical',
+        sla_target_ms: 600,
+        request_count: 45,
+        rps: 1.1,
+        mean_latency_ms: 65.0,
+        p95_latency_ms: 118.0,
+        sla_breached: false,
+      },
+    ],
+    service_edges: [
+      {
+        source_service: 'gateway',
+        target_service: 'cart',
+        request_count: 45,
+        rps: 1.1,
+        error_count: 0,
+      },
+    ],
+    targets: [
+      {
+        job: 'node-exporter',
+        instance: '172.18.0.8:9100',
+        health: 'up',
+        last_scrape: '2026-12-14T00:00:00Z',
+        last_error: null,
+        scrape_interval: '10s',
+      },
+    ],
+    history: [
+      {
+        timestamp: '2026-12-14T00:00:00Z',
+        cpu_percent: 18.5,
+        memory_percent: 31.2,
+        rps: 5.4,
+        mean_latency_ms: 42.1,
+        p95_latency_ms: 95.3,
+        error_rate: 0,
+      },
+    ],
+    alerts: [],
+    limitations: ['Infrastructure telemetry from Prometheus.'],
+  },
 }
 
 function renderAt(path: string) {
@@ -186,7 +291,7 @@ describe('AgenticSched Phase 1 Frontend', () => {
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input)
-        const match = Object.keys(mockResponses).find((k) => url.endsWith(k))
+        const match = Object.keys(mockResponses).find((k) => url.split('?')[0].endsWith(k))
         if (match) {
           return new Response(JSON.stringify(mockResponses[match]), {
             status: 200,
@@ -268,6 +373,16 @@ describe('AgenticSched Phase 1 Frontend', () => {
     await user.click(screen.getByRole('button', { name: /Start Workload/i }))
 
     expect(screen.getByText(/Concurrent users must be between 1 and 50/i)).toBeInTheDocument()
+  })
+
+  it('renders Live Monitoring telemetry and Prometheus target summary', async () => {
+    renderAt('/monitoring')
+    await waitFor(() => {
+      expect(screen.getByText('Live Monitoring & Observability')).toBeInTheDocument()
+    })
+    expect(screen.getByText('Prometheus UP')).toBeInTheDocument()
+    expect(screen.getByText('Targets: 31/31 UP')).toBeInTheDocument()
+    expect(screen.getByText('gateway-abc-123')).toBeInTheDocument()
   })
 
   it.each(NAVIGATION_ITEMS.map((item) => [item.label, item.path]))(

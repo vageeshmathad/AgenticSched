@@ -21,11 +21,15 @@ spec:
         app: gateway
         tier: gateway
         criticality: critical
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
     spec:
       priorityClassName: ecommerce-critical
       containers:
         - name: gateway
-          image: agenticsched/ecommerce-svc:0.2.0
+          image: agenticsched/ecommerce-svc:0.3.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -91,11 +95,15 @@ spec:
         app: authentication
         tier: core
         criticality: high
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
     spec:
       priorityClassName: ecommerce-normal
       containers:
         - name: authentication
-          image: agenticsched/ecommerce-svc:0.2.0
+          image: agenticsched/ecommerce-svc:0.3.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -156,11 +164,15 @@ spec:
         app: user
         tier: core
         criticality: normal
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
     spec:
       priorityClassName: ecommerce-normal
       containers:
         - name: user
-          image: agenticsched/ecommerce-svc:0.2.0
+          image: agenticsched/ecommerce-svc:0.3.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -221,11 +233,15 @@ spec:
         app: catalog
         tier: core
         criticality: normal
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
     spec:
       priorityClassName: ecommerce-normal
       containers:
         - name: catalog
-          image: agenticsched/ecommerce-svc:0.2.0
+          image: agenticsched/ecommerce-svc:0.3.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -286,11 +302,15 @@ spec:
         app: search
         tier: core
         criticality: normal
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
     spec:
       priorityClassName: ecommerce-normal
       containers:
         - name: search
-          image: agenticsched/ecommerce-svc:0.2.0
+          image: agenticsched/ecommerce-svc:0.3.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -351,11 +371,15 @@ spec:
         app: recommendation
         tier: core
         criticality: normal
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
     spec:
       priorityClassName: ecommerce-normal
       containers:
         - name: recommendation
-          image: agenticsched/ecommerce-svc:0.2.0
+          image: agenticsched/ecommerce-svc:0.3.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -416,11 +440,15 @@ spec:
         app: cart
         tier: critical
         criticality: high
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
     spec:
       priorityClassName: ecommerce-critical
       containers:
         - name: cart
-          image: agenticsched/ecommerce-svc:0.2.0
+          image: agenticsched/ecommerce-svc:0.3.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -481,11 +509,15 @@ spec:
         app: inventory
         tier: critical
         criticality: critical
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
     spec:
       priorityClassName: ecommerce-critical
       containers:
         - name: inventory
-          image: agenticsched/ecommerce-svc:0.2.0
+          image: agenticsched/ecommerce-svc:0.3.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -546,11 +578,15 @@ spec:
         app: pricing
         tier: critical
         criticality: critical
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
     spec:
       priorityClassName: ecommerce-critical
       containers:
         - name: pricing
-          image: agenticsched/ecommerce-svc:0.2.0
+          image: agenticsched/ecommerce-svc:0.3.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -611,11 +647,15 @@ spec:
         app: payment
         tier: critical
         criticality: critical
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
     spec:
       priorityClassName: ecommerce-critical
       containers:
         - name: payment
-          image: agenticsched/ecommerce-svc:0.2.0
+          image: agenticsched/ecommerce-svc:0.3.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -676,11 +716,15 @@ spec:
         app: shipping
         tier: critical
         criticality: critical
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
     spec:
       priorityClassName: ecommerce-critical
       containers:
         - name: shipping
-          image: agenticsched/ecommerce-svc:0.2.0
+          image: agenticsched/ecommerce-svc:0.3.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -741,11 +785,15 @@ spec:
         app: order
         tier: critical
         criticality: critical
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
     spec:
       priorityClassName: ecommerce-critical
       containers:
         - name: order
-          image: agenticsched/ecommerce-svc:0.2.0
+          image: agenticsched/ecommerce-svc:0.3.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -806,11 +854,15 @@ spec:
         app: notification
         tier: core
         criticality: normal
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
     spec:
       priorityClassName: ecommerce-normal
       containers:
         - name: notification
-          image: agenticsched/ecommerce-svc:0.2.0
+          image: agenticsched/ecommerce-svc:0.3.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -871,11 +923,15 @@ spec:
         app: background-workers
         tier: background
         criticality: deferrable
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
     spec:
       priorityClassName: ecommerce-background-low
       containers:
         - name: background-workers
-          image: agenticsched/ecommerce-svc:0.2.0
+          image: agenticsched/ecommerce-svc:0.3.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE

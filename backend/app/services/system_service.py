@@ -50,7 +50,7 @@ PHASE_CATALOG: list[PhaseStatusItem] = [
     PhaseStatusItem(
         phase=4,
         name="Monitoring & Observability",
-        status="pending",
+        status="completed",
         summary="Prometheus, cAdvisor, and Node Exporter live telemetry pipelines.",
     ),
     PhaseStatusItem(
@@ -172,7 +172,7 @@ def get_system_status(db: Session) -> SystemStatusResponse:
         app_name=settings.app_name,
         version=settings.app_version,
         environment=settings.app_env,
-        current_phase=3,
+        current_phase=4,
         uptime_seconds=get_uptime_seconds(),
         database_connected=db_ok,
         kubernetes_reachable=cluster.reachable,

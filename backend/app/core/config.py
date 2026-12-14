@@ -29,7 +29,7 @@ class Settings(BaseSettings):
 
     kube_namespace: str = "ecommerce"
     kube_context: str = "kind-agenticsched"
-    prometheus_url: str = "http://localhost:9090"
+    prometheus_url: str = "http://127.0.0.1:9090"
 
     llm_provider: Literal["rule_fallback", "openai", "gemini", "anthropic", "ollama"] = (
         "rule_fallback"

@@ -240,3 +240,135 @@ export interface WorkloadOverviewResponse {
   }
   provenance: DataProvenance
 }
+
+export type TimeWindow = '1m' | '5m' | '15m' | '1h'
+
+export interface MonitoringTargetOut {
+  job: string
+  instance: string
+  health: 'up' | 'down' | 'unknown'
+  last_scrape: string | null
+  last_error: string | null
+  scrape_interval: string | null
+}
+
+export interface MonitoringFreshnessOut {
+  prometheus_reachable: boolean
+  prometheus_url: string
+  targets_up: number
+  targets_down: number
+  targets_total: number
+  latest_scrape_age_sec: number | null
+  fresh: boolean
+  collected_at: string
+  warnings: string[]
+}
+
+export interface NodeMetricOut {
+  node: string
+  role: string
+  ready: boolean
+  cpu_percent: number | null
+  memory_percent: number | null
+  memory_used_mb: number | null
+  memory_total_mb: number | null
+  network_rx_bps: number | null
+  network_tx_bps: number | null
+  disk_read_bps: number | null
+  disk_write_bps: number | null
+}
+
+export interface PodMetricOut {
+  pod: string
+  service: string
+  node: string | null
+  phase: string
+  ready: boolean
+  restarts: number
+  cpu_cores: number | null
+  memory_mb: number | null
+  network_rx_bps: number | null
+  network_tx_bps: number | null
+  fs_read_bps: number | null
+  fs_write_bps: number | null
+}
+
+export interface ServiceMetricOut {
+  service: string
+  desired_replicas: number
+  ready_replicas: number
+  request_count: number | null
+  rps: number | null
+  mean_latency_ms: number | null
+  p95_latency_ms: number | null
+  error_count: number | null
+  error_rate: number | null
+  in_flight: number | null
+}
+
+export interface ServiceChainMetricOut {
+  chain: string
+  priority_class: string
+  sla_target_ms: number | null
+  request_count: number | null
+  rps: number | null
+  mean_latency_ms: number | null
+  p95_latency_ms: number | null
+  sla_breached: boolean
+}
+
+export interface ServiceEdgeTrafficOut {
+  source_service: string
+  target_service: string
+  request_count: number
+  rps: number | null
+  error_count: number
+}
+
+export interface RequestSummaryOut {
+  window: TimeWindow
+  total_requests: number | null
+  throughput_rps: number | null
+  mean_latency_ms: number | null
+  p95_latency_ms: number | null
+  error_count: number | null
+  error_rate: number | null
+  provenance: DataProvenance
+}
+
+export interface HistoricalPointOut {
+  timestamp: string
+  cpu_percent: number | null
+  memory_percent: number | null
+  rps: number | null
+  mean_latency_ms: number | null
+  p95_latency_ms: number | null
+  error_rate: number | null
+}
+
+export interface MonitoringAlertOut {
+  severity: 'critical' | 'warning' | 'info'
+  source: string
+  title: string
+  detail: string
+}
+
+export interface MonitoringOverviewResponse {
+  window: TimeWindow
+  provenance: DataProvenance
+  freshness: MonitoringFreshnessOut
+  cluster_summary: RequestSummaryOut
+  cluster_cpu_percent: number | null
+  cluster_memory_percent: number | null
+  cluster_network_rx_bps: number | null
+  cluster_network_tx_bps: number | null
+  nodes: NodeMetricOut[]
+  pods: PodMetricOut[]
+  services: ServiceMetricOut[]
+  chains: ServiceChainMetricOut[]
+  service_edges: ServiceEdgeTrafficOut[]
+  targets: MonitoringTargetOut[]
+  history: HistoricalPointOut[]
+  alerts: MonitoringAlertOut[]
+  limitations: string[]
+}

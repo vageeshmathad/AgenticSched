@@ -2,11 +2,13 @@ import type {
   ClusterOverviewResponse,
   HealthResponse,
   ModuleStatusResponse,
+  MonitoringOverviewResponse,
   PlatformSettingsPayload,
   ReadinessResponse,
   ServiceChainBlueprint,
   ServiceRegistryResponse,
   SystemStatusResponse,
+  TimeWindow,
   WorkloadOverviewResponse,
   WorkloadRunOut,
   WorkloadStartRequest,
@@ -80,6 +82,12 @@ export const apiClient = {
     }),
   stopWorkload: (runId: string) =>
     requestJson<WorkloadRunOut>(`/workloads/${runId}/stop`, {
+      method: 'POST',
+    }),
+  getMonitoringOverview: (window: TimeWindow = '5m') =>
+    requestJson<MonitoringOverviewResponse>(`/monitoring/overview?window=${window}`),
+  collectMonitoringSnapshot: (window: TimeWindow = '5m') =>
+    requestJson<MonitoringOverviewResponse>(`/monitoring/collect?window=${window}`, {
       method: 'POST',
     }),
 }

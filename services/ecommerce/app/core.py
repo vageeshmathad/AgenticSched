@@ -7,6 +7,7 @@ import time
 from typing import Any
 
 import httpx
+from app.metrics import DOWNSTREAM_REQUESTS_TOTAL
 
 SERVICE_ROLE = os.getenv("SERVICE_ROLE", "gateway")
 NAMESPACE = os.getenv("KUBE_NAMESPACE", "ecommerce")
@@ -66,15 +67,24 @@ async def call_downstream(
     client = get_http_client()
     url = service_url(service_name, path)
     started = time.perf_counter()
-    resp = await client.request(
-        method,
-        url,
-        json=json_body,
-        params=params,
-        headers=headers,
-    )
-    resp.raise_for_status()
-    data = resp.json()
+    status_label = "error"
+    try:
+        resp = await client.request(
+            method,
+            url,
+            json=json_body,
+            params=params,
+            headers=headers,
+        )
+        status_label = str(resp.status_code)
+        resp.raise_for_status()
+        data = resp.json()
+    finally:
+        DOWNSTREAM_REQUESTS_TOTAL.labels(
+            source_service=SERVICE_ROLE,
+            target_service=service_name,
+            status_code=status_label,
+        ).inc()
     elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
     if isinstance(data, dict) and "_hop_ms" not in data:
         data["_hop_ms"] = elapsed_ms

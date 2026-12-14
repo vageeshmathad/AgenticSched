@@ -1,5 +1,7 @@
 """FastAPI application entrypoint for AgenticSched."""
 
+import asyncio
+import contextlib
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -8,14 +10,40 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routers import cluster, health, modules, services, settings, system, workloads
+from app.api.routers import (
+    cluster,
+    health,
+    modules,
+    monitoring,
+    services,
+    settings,
+    system,
+    workloads,
+)
 from app.core.config import get_settings
 from app.core.database import SessionLocal, init_db
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging, get_logger
+from app.monitoring.collector import collect_monitoring_snapshot
 from app.services.system_service import record_audit_event
 
 logger = get_logger("app.main")
+
+
+async def _monitoring_background_loop(stop_event: asyncio.Event) -> None:
+    """Periodically persist Prometheus telemetry snapshots for historical continuity."""
+    while not stop_event.is_set():
+        try:
+            await asyncio.to_thread(_collect_once)
+        except Exception as exc:
+            logger.debug("Periodic monitoring collection skipped", extra={"reason": str(exc)})
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(stop_event.wait(), timeout=30.0)
+
+
+def _collect_once() -> None:
+    with SessionLocal() as db:
+        collect_monitoring_snapshot(db, window="5m", persist=True)
 
 
 @asynccontextmanager
@@ -30,10 +58,19 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             event_type="backend_startup",
             source="control_plane",
             severity="info",
-            message=f"{cfg.app_name} v{cfg.app_version} started in {cfg.app_env} mode (Phase 1).",
+            message=f"{cfg.app_name} v{cfg.app_version} started in {cfg.app_env} mode (Phase 4).",
         )
+    stop_event = asyncio.Event()
+    bg_task: asyncio.Task[None] | None = None
+    if cfg.app_env != "test":
+        bg_task = asyncio.create_task(_monitoring_background_loop(stop_event))
     logger.info("Control plane initialized", extra={"env": cfg.app_env})
     yield
+    stop_event.set()
+    if bg_task is not None:
+        bg_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await bg_task
     logger.info("Control plane shutting down")
 
 
@@ -77,6 +114,7 @@ def create_app() -> FastAPI:
     application.include_router(services.router, prefix=prefix)
     application.include_router(settings.router, prefix=prefix)
     application.include_router(workloads.router, prefix=prefix)
+    application.include_router(monitoring.router, prefix=prefix)
     application.include_router(modules.router, prefix=prefix)
 
     return application

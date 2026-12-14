@@ -4,6 +4,7 @@ import { ThemeProvider } from '@/components/ThemeProvider'
 import { AppShell } from '@/components/layout/AppShell'
 import { ClusterPage } from '@/pages/ClusterPage'
 import { MicroservicesPage } from '@/pages/MicroservicesPage'
+import { MonitoringPage } from '@/pages/MonitoringPage'
 import { OverviewPage } from '@/pages/OverviewPage'
 import { PendingEnginePage } from '@/pages/PendingEnginePage'
 import { ServiceChainsPage } from '@/pages/ServiceChainsPage'
@@ -29,15 +30,7 @@ export function AppRoutes() {
         <Route path="/microservices" element={<MicroservicesPage />} />
         <Route path="/service-chains" element={<ServiceChainsPage />} />
         <Route path="/workloads" element={<WorkloadsPage />} />
-        <Route
-          path="/monitoring"
-          element={
-            <PendingEnginePage
-              moduleKey="monitoring"
-              subtitle="Live Prometheus, cAdvisor, and Node Exporter cluster observability."
-            />
-          }
-        />
+        <Route path="/monitoring" element={<MonitoringPage />} />
         <Route
           path="/interference"
           element={

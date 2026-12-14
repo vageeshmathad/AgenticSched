@@ -26,24 +26,6 @@ def _pending_module(
     )
 
 
-@router.get("/monitoring/status", response_model=ModuleStatusResponse)
-def get_monitoring_status() -> ModuleStatusResponse:
-    return _pending_module(
-        module="monitoring",
-        title="Live Monitoring & Observability",
-        target_phase=4,
-        message=(
-            "Prometheus, cAdvisor, and Node Exporter telemetry pipelines activate in Phase 4. "
-            "No cluster metrics are fabricated in Phase 1."
-        ),
-        capabilities=[
-            "Real-time CPU, memory, network throughput & latency telemetry",
-            "P95 latency, SLA violation rate, error rate & queue length",
-            "Explicit distinction between unavailable and zero-valued metrics",
-        ],
-    )
-
-
 @router.get("/interference/status", response_model=ModuleStatusResponse)
 def get_interference_status() -> ModuleStatusResponse:
     return _pending_module(

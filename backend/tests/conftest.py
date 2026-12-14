@@ -8,13 +8,16 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.core.config import get_settings
 from app.core.database import Base, get_db
 from app.main import create_app
 
 
 @pytest.fixture()
-def test_client(tmp_path: Path) -> Generator[TestClient]:
+def test_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient]:
     """Create a FastAPI TestClient backed by an isolated temporary SQLite DB."""
+    monkeypatch.setenv("APP_ENV", "test")
+    get_settings.cache_clear()
     db_file = tmp_path / "test_agenticsched.db"
     engine = create_engine(
         f"sqlite:///{db_file}",
