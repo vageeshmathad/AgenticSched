@@ -78,14 +78,23 @@ _SIGNAL_CACHE_VAL = SchedulerContextSignals()
 
 
 def _gather_phase5_to_8_signals(db: Session, *, ttl_sec: float = 10.0) -> SchedulerContextSignals:
-    """Gather measured interference & forecast context with TTL cache to keep dispatch <5ms."""
+    """Gather measured interference & forecast context with TTL cache and explicit freshness."""
     global _SIGNAL_CACHE_TS, _SIGNAL_CACHE_VAL
     now = time.monotonic()
     with _SIGNAL_CACHE_LOCK:
-        if now - _SIGNAL_CACHE_TS < ttl_sec:
-            return _SIGNAL_CACHE_VAL
+        if _SIGNAL_CACHE_TS > 0.0 and (now - _SIGNAL_CACHE_TS) < ttl_sec:
+            age = round(now - _SIGNAL_CACHE_TS, 3)
+            return SchedulerContextSignals(
+                interference_penalty=_SIGNAL_CACHE_VAL.interference_penalty,
+                forecast_pressure_ratio=_SIGNAL_CACHE_VAL.forecast_pressure_ratio,
+                unhealthy_services=set(_SIGNAL_CACHE_VAL.unhealthy_services),
+                recommended_checkout_boost=_SIGNAL_CACHE_VAL.recommended_checkout_boost,
+                collected_at=_SIGNAL_CACHE_VAL.collected_at,
+                cached=True,
+                cache_age_sec=age,
+            )
 
-    sig = SchedulerContextSignals()
+    sig = SchedulerContextSignals(collected_at=datetime.now(UTC), cached=False, cache_age_sec=0.0)
     try:
         intf = get_interference_overview(db)
         measured = [
@@ -101,7 +110,7 @@ def _gather_phase5_to_8_signals(db: Session, *, ttl_sec: float = 10.0) -> Schedu
     try:
         fc = get_latest_class_forecasts(db)
         chk = next((f for f in fc if f.request_class == "checkout"), None)
-        if chk and chk.peak_predicted_rps:
+        if chk and chk.peak_predicted_rps is not None:
             sig.forecast_pressure_ratio = max(1.0, chk.peak_predicted_rps / 6.0)
     except Exception:
         pass
@@ -284,9 +293,19 @@ def submit_and_schedule_request(
         request_class=cls_ctx.request_class,
         chain_id=cls_ctx.chain_id,
         execution_mode=payload.execution_mode,
+        request_payload=payload.payload,
     )
     e2e_ms = round(queue_wait_ms + exec_res.service_exec_ms, 2)
-    final_status = "completed" if exec_res.success else "failed"
+    if exec_res.success:
+        final_status = "completed"
+        fail_reason = None
+    elif exec_res.failure_category == "timeout":
+        final_status = "timeout"
+        fail_reason = f"[timeout] {exec_res.error_message}"
+    else:
+        final_status = "failed"
+        cat = exec_res.failure_category or "other"
+        fail_reason = f"[{cat}] {exec_res.error_message}"
 
     rec = SchedulingRequestRecord(
         id=req_id,
@@ -301,7 +320,7 @@ def submit_and_schedule_request(
         retry_count=payload.retry_count,
         estimated_cpu_cost=cls_ctx.est_cpu,
         status=final_status,
-        rejection_reason=exec_res.error_message,
+        rejection_reason=fail_reason,
         queue_wait_ms=queue_wait_ms,
         service_exec_ms=exec_res.service_exec_ms,
         end_to_end_ms=e2e_ms,
@@ -544,6 +563,9 @@ def get_scheduling_overview(db: Session) -> SchedulingOverviewOut:
         )
     )
 
+    sig_snap = _gather_phase5_to_8_signals(db)
+    sig_ts = sig_snap.collected_at.isoformat() if sig_snap.collected_at else "unavailable"
+    sig_age = f"{sig_snap.cache_age_sec:.3f}s" if sig_snap.cache_age_sec is not None else "n/a"
     return SchedulingOverviewOut(
         status="active",
         active_policy=cfg,
@@ -580,6 +602,11 @@ def get_scheduling_overview(db: Session) -> SchedulingOverviewOut:
         latest_comparison=latest_comp,
         notes=[
             f"Queue backend: {q_snap.queue_backend} (Redis connected={q_snap.redis_connected}).",
+            (
+                f"Signal cache: collected_at={sig_ts}, cached={sig_snap.cached}, "
+                f"age={sig_age}, intf={sig_snap.interference_penalty}, "
+                f"forecast_ratio={sig_snap.forecast_pressure_ratio}."
+            ),
             (
                 "Client priority spoofing headers are ignored and logged; "
                 "classification is server-side."

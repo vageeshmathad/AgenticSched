@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 
@@ -47,6 +48,7 @@ class ChainExecutionResult:
     spans: list[TraceSpanOut]
     provenance: DataProvenance
     error_message: str | None = None
+    failure_category: str | None = None  # business_validation | timeout | infrastructure | other
 
 
 def execute_service_chain(
@@ -57,10 +59,13 @@ def execute_service_chain(
     execution_mode: str = "simulated_chain",
     gateway_url: str = "http://127.0.0.1:8080",
     load_multiplier: float = 1.0,
+    request_payload: dict[str, Any] | None = None,
 ) -> ChainExecutionResult:
     """Execute request through its DAG respecting sequential and parallel dependencies."""
     if execution_mode == "live_gateway":
-        return _execute_live_gateway(request_id, request_class, gateway_url)
+        return _execute_live_gateway(
+            request_id, request_class, gateway_url, request_payload=request_payload
+        )
 
     spans: list[TraceSpanOut] = []
     if chain_id == "checkout":
@@ -150,6 +155,8 @@ def _execute_live_gateway(
     request_id: str,
     request_class: str,
     gateway_url: str,
+    *,
+    request_payload: dict[str, Any] | None = None,
 ) -> ChainExecutionResult:
     method, path = _GATEWAY_ENDPOINTS.get(request_class, ("GET", "/api/browse"))
     headers = {"X-Request-ID": request_id, "X-Request-Class": request_class}
@@ -157,8 +164,9 @@ def _execute_live_gateway(
     if request_class == "login":
         payload = {"email": "alice@example.com", "password": "demo-secret"}
     elif request_class == "checkout":
+        uid = (request_payload or {}).get("user_id", "usr-001")
         payload = {
-            "user_id": "usr-001",
+            "user_id": uid,
             "payment_method": "simulated_card",
             "shipping_tier": "express",
         }
@@ -177,10 +185,11 @@ def _execute_live_gateway(
         elapsed = round((time.perf_counter() - started) * 1000.0, 2)
         gw_trace = body.get("trace") if isinstance(body, dict) else None
         if isinstance(gw_trace, list) and gw_trace:
+            # Gateway does not emit per-hop timestamps; label equal-split spans as estimated.
             per_hop = round(elapsed / len(gw_trace), 2)
             spans = [
                 TraceSpanOut(
-                    stage="live_gateway",
+                    stage="live_gateway_estimated_split",
                     service=f"{t.get('step', 'hop')} ({t.get('pod', 'pod')})",
                     parallel_group=(
                         "checkout-settlement"
@@ -207,8 +216,45 @@ def _execute_live_gateway(
             spans=spans,
             provenance=DataProvenance.ACTUAL,
         )
+    except httpx.TimeoutException as exc:
+        elapsed = round((time.perf_counter() - started) * 1000.0, 2)
+        return ChainExecutionResult(
+            success=False,
+            service_exec_ms=elapsed,
+            spans=[
+                TraceSpanOut(
+                    stage="live_gateway_chain",
+                    service=f"gateway->{request_class}",
+                    duration_ms=elapsed,
+                    status="timeout",
+                )
+            ],
+            provenance=DataProvenance.ACTUAL,
+            error_message=str(exc),
+            failure_category="timeout",
+        )
+    except httpx.HTTPStatusError as exc:
+        elapsed = round((time.perf_counter() - started) * 1000.0, 2)
+        code = exc.response.status_code
+        cat = "business_validation" if 400 <= code < 500 else "infrastructure"
+        return ChainExecutionResult(
+            success=False,
+            service_exec_ms=elapsed,
+            spans=[
+                TraceSpanOut(
+                    stage="live_gateway_chain",
+                    service=f"gateway->{request_class}",
+                    duration_ms=elapsed,
+                    status="failed",
+                )
+            ],
+            provenance=DataProvenance.ACTUAL,
+            error_message=f"HTTP {code}: {exc.response.text[:160]}",
+            failure_category=cat,
+        )
     except Exception as exc:
         elapsed = round((time.perf_counter() - started) * 1000.0, 2)
+        cat = "infrastructure" if isinstance(exc, httpx.RequestError) else "other"
         return ChainExecutionResult(
             success=False,
             service_exec_ms=elapsed,
@@ -222,4 +268,5 @@ def _execute_live_gateway(
             ],
             provenance=DataProvenance.ACTUAL,
             error_message=str(exc),
+            failure_category=cat,
         )

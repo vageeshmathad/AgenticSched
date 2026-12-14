@@ -24,15 +24,24 @@ Inspecting `req-e03bea1b` in `phase9_live_results.json` and `backend/app/schedul
 ### A. Direct Kind Gateway Baseline (`http://127.0.0.1:8080/api/checkout`, `n = 10`, `concurrency = 1`)
 - **Mean:** `97.88 ms` (`min = 81.89 ms`, `P95 = 144.14 ms`, `max = 185.04 ms`).
 
-### B. Repeated Live Scheduler Measurements After Audit Fixes (`POST /api/v1/scheduling/requests/submit`, `execution_mode="live_gateway"`, `provenance="actual"`)
-After adding a 10-second TTL cache for `_gather_phase5_to_8_signals`, moving signal refresh prior to `classify_request()`, and using a pooled `_LIVE_HTTP_CLIENT`:
+### B. Repeated Valid Live Checkout Measurements (`POST /api/v1/scheduling/requests/submit`, `execution_mode="live_gateway"`, `provenance="actual"`)
+Using distinct reproducible user carts (`usr-s42-seq-00..19` and `usr-s42-c4-00..23`, `SKU-102`, `qty=1` per user, preserving unmodified checkout business logic) after adding the 10-second signal cache, pre-arrival signal refresh, and pooled `_LIVE_HTTP_CLIENT`:
 
-| Run | Requests | Concurrency | Mean (ms) | P95 (ms) | P99 (ms) | Mean Queue Wait (ms) | Mean Service Exec (ms) | Success Rate | SLA Violation Rate (`> 600 ms` or failed) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `live_gateway_seq_20` | 20 | 1 | 82.17 | 108.75 | 164.20 | 0.12 | 82.05 | 90.0% (`18/20`) | 10.0% |
-| `live_gateway_conc4_24` | 24 | 4 | 98.66 | 236.29 | 277.42 | 0.11 | 98.55 | 83.33% (`20/24`) | 16.67% |
+#### Metric Definitions & Denominators
+- **Overall Checkout Completion Rate:** $\text{completed} / \text{total\_requests}$
+- **Business Validation Failure Rate:** $\text{business\_validation\_failures} / \text{total\_requests}$ (HTTP `4xx`, e.g., empty cart or insufficient stock; **never** classified as a latency SLA violation)
+- **Infrastructure Failure Rate:** $\text{infrastructure\_failures} / \text{total\_requests}$ (HTTP `5xx` / connection error)
+- **Timeout Rate:** $\text{timeouts} / \text{total\_requests}$ (`httpx.TimeoutException`; reported separately)
+- **Completed-Request Latency SLA Violation Rate:** $\text{count}(\text{completed} \land \text{end\_to\_end\_ms} > 600) / \text{completed}$
 
-- **Interpretation:** Under low-to-moderate live load (`concurrency <= 4`), latency is well within the `600 ms` SLA (`82.17–98.66 ms` mean, `108.75–236.29 ms` P95). However, `2/20` sequential and `4/24` concurrent requests returned `failed` (counted as SLA violations) because repeated checkouts against a single seeded `usr-001` cart/inventory stock without per-request cart replenishment hit empty-cart/stock failures on the Kind backend.
+| Run | Total | Completed | Biz Fail | Infra Fail | Timeouts | Other Fail | Completion Rate | Completed Mean (ms) | Completed P95 (ms) | Completed P99 (ms) | Completed Mean Wait (ms) | Completed Mean Exec (ms) | Completed SLA Violation Rate |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `valid_seq_20` (`c=1`) | 20 | 20 | 0 | 0 | 0 | 0 | 100.0% | 87.61 | 97.82 | 133.53 | 0.12 | 87.49 | 0.0% (`0/20`) |
+| `valid_conc4_24` (`c=4`) | 24 | 24 | 0 | 0 | 0 | 0 | 100.0% | 112.13 | 256.99 | 296.45 | 0.12 | 112.01 | 0.0% (`0/24`) |
+
+- **Earlier Shared-Cart Run Note:** In the prior audit pass where a single `usr-001` cart was reused without per-request replenishment, `2/20` sequential and `4/24` concurrent requests failed on cart/stock state; under the corrected reporting rules, those are business validation failures (`failure_category="business_validation"`), separate from completed-request latency SLA violations.
+- **Trace Accuracy:** Gateway pods return `step`, `service`, and `pod` without per-hop timestamps. `_execute_live_gateway` labels equal-split hop spans explicitly as `stage="live_gateway_estimated_split"` so they are never mistaken for independent per-service latency measurements.
+- **Signal Cache Freshness:** `_gather_phase5_to_8_signals` records `collected_at`, `cached` (`True`/`False`), and `cache_age_sec`, exposes them in `SchedulingOverviewOut.notes` (observed live: `collected_at=2026-12-14T19:19:15.867379+00:00, cached=True, age=3.097s, intf=None, forecast_ratio=None`), and preserves `None` when Phase 5/6 sources are unavailable.
 
 *(Note: All live measurements above are `provenance="actual"` HTTP calls to the 4-node Kind cluster, strictly distinct from the synthetic discrete-event simulations in Section 4.)*
 
@@ -94,8 +103,8 @@ Verified via `backend/tests/test_scheduling.py` (`10/10` passed):
 ## 8. New Tests and Exact Results
 
 - `backend\.venv\Scripts\python.exe -m ruff check backend`: **Passed** (`All checks passed!`).
-- `backend\.venv\Scripts\python.exe -m pytest backend -v`: **42/42 passed** (`134.26s`), including all 10 tests in `backend/tests/test_scheduling.py` and all Phases 1–8 regression & live Kind tests.
-- `..\..\backend\.venv\Scripts\python.exe -m pytest tests -v` (in `services/ecommerce`): **4/4 passed** (`1.06s`).
+- `backend\.venv\Scripts\python.exe -m pytest backend -v`: **43/43 passed** (`123.56s`), including all 11 tests in `backend/tests/test_scheduling.py` (`test_dispatch_for_caller_preserves_peers_and_honest_queue_backend` and `test_live_gateway_failure_classification_and_estimated_trace`) plus all Phases 1–8 regression & live Kind tests.
+- `..\..\backend\.venv\Scripts\python.exe -m pytest tests -v` (in `services/ecommerce`): **4/4 passed** (`0.99s`).
 
 ---
 

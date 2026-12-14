@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from app.schemas.scheduling import SchedulingPolicyConfigOut, SchedulingPolicyLiteral
 
@@ -27,10 +28,13 @@ class QueuedEnvelope:
 class SchedulerContextSignals:
     """Optional Phase 5-8 signals informing Adaptive Priority without overriding guardrails."""
 
-    interference_penalty: float = 0.0
-    forecast_pressure_ratio: float = 1.0
+    interference_penalty: float | None = None
+    forecast_pressure_ratio: float | None = None
     unhealthy_services: set[str] = field(default_factory=set)
     recommended_checkout_boost: float = 0.0
+    collected_at: datetime | None = None
+    cached: bool = False
+    cache_age_sec: float | None = None
 
 
 class WfqState:
@@ -118,13 +122,17 @@ def select_next_request(
         pressure_boost = (
             18.0 * queue_fill_ratio if c.request_class == "checkout" else 0.0
         )
+        pressure_ratio = (
+            sig.forecast_pressure_ratio if sig.forecast_pressure_ratio is not None else 1.0
+        )
         forecast_boost = (
-            10.0 * max(0.0, sig.forecast_pressure_ratio - 1.0)
+            10.0 * max(0.0, pressure_ratio - 1.0)
             if c.request_class in ("checkout", "cart")
             else 0.0
         )
+        intf_val = sig.interference_penalty if sig.interference_penalty is not None else 0.0
         intf_penalty = (
-            -8.0 * sig.interference_penalty if c.request_class == "background" else 0.0
+            -8.0 * intf_val if c.request_class == "background" else 0.0
         )
         return (
             float(c.priority)

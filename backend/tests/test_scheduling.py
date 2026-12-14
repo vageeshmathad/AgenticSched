@@ -351,3 +351,74 @@ def test_dispatch_for_caller_preserves_peers_and_honest_queue_backend() -> None:
     assert snap.queued_items[0]["request_id"] == "peer-1"
     assert snap.queue_backend in ("in_memory", "redis_idem_local_queue")
 
+
+def test_live_gateway_failure_classification_and_estimated_trace(monkeypatch) -> None:
+    """Audit test: separate business_validation, timeout, infra failures & estimated trace."""
+    import httpx
+
+    from app.scheduling import tracer
+
+    class _FakeResp:
+        def __init__(self, code: int, body: dict | None = None, text: str = "") -> None:
+            self.status_code = code
+            self._body = body or {}
+            self.text = text
+
+        def raise_for_status(self) -> None:
+            if self.status_code >= 400:
+                req = httpx.Request("POST", "http://127.0.0.1:8080/api/checkout")
+                raise httpx.HTTPStatusError("err", request=req, response=self)
+
+        def json(self) -> dict:
+            return self._body
+
+    class _FakeClient:
+        def __init__(self, mode: str) -> None:
+            self.mode = mode
+
+        def post(self, *args, **kwargs):
+            if self.mode == "biz":
+                return _FakeResp(400, text="Cart is empty")
+            if self.mode == "timeout":
+                raise httpx.ReadTimeout("timed out")
+            return _FakeResp(
+                200,
+                body={
+                    "trace": [
+                        {"step": "gateway", "pod": "gw-1"},
+                        {"step": "payment_parallel", "pod": "pay-1"},
+                    ]
+                },
+            )
+
+    monkeypatch.setattr(tracer, "_LIVE_HTTP_CLIENT", _FakeClient("biz"))
+    r_biz = execute_service_chain(
+        request_id="r1",
+        request_class="checkout",
+        chain_id="checkout",
+        execution_mode="live_gateway",
+    )
+    assert r_biz.success is False
+    assert r_biz.failure_category == "business_validation"
+
+    monkeypatch.setattr(tracer, "_LIVE_HTTP_CLIENT", _FakeClient("timeout"))
+    r_to = execute_service_chain(
+        request_id="r2",
+        request_class="checkout",
+        chain_id="checkout",
+        execution_mode="live_gateway",
+    )
+    assert r_to.success is False
+    assert r_to.failure_category == "timeout"
+
+    monkeypatch.setattr(tracer, "_LIVE_HTTP_CLIENT", _FakeClient("ok"))
+    r_ok = execute_service_chain(
+        request_id="r3",
+        request_class="checkout",
+        chain_id="checkout",
+        execution_mode="live_gateway",
+    )
+    assert r_ok.success is True
+    assert r_ok.spans[0].stage == "live_gateway_estimated_split"
+
+
