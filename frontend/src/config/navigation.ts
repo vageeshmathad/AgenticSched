@@ -68,7 +68,6 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     label: 'Interference Analysis',
     section: 'Telemetry & Intelligence',
     icon: Layers,
-    phaseBadge: 'P5',
   },
   {
     path: '/forecasting',

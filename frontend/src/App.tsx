@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ThemeProvider } from '@/components/ThemeProvider'
 import { AppShell } from '@/components/layout/AppShell'
 import { ClusterPage } from '@/pages/ClusterPage'
+import { InterferencePage } from '@/pages/InterferencePage'
 import { MicroservicesPage } from '@/pages/MicroservicesPage'
 import { MonitoringPage } from '@/pages/MonitoringPage'
 import { OverviewPage } from '@/pages/OverviewPage'
@@ -31,15 +32,7 @@ export function AppRoutes() {
         <Route path="/service-chains" element={<ServiceChainsPage />} />
         <Route path="/workloads" element={<WorkloadsPage />} />
         <Route path="/monitoring" element={<MonitoringPage />} />
-        <Route
-          path="/interference"
-          element={
-            <PendingEnginePage
-              moduleKey="interference"
-              subtitle="Pairwise slowdown matrix (s_ab) and online EWMA co-location interference."
-            />
-          }
-        />
+        <Route path="/interference" element={<InterferencePage />} />
         <Route
           path="/forecasting"
           element={

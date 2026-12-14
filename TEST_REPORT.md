@@ -5,6 +5,19 @@
 
 ---
 
+## Phase 5 — Interference Measurement Engine Verification Results
+
+| Level | Check / Suite | Command | Result | Scope & Notes |
+|-------|---------------|---------|--------|---------------|
+| Level 2 (Static) | Python lint (`backend`, `services/ecommerce`, `workloads`) | `backend\.venv\Scripts\python.exe -m ruff check backend services\ecommerce workloads` | **Passed** (`All checks passed!`) | Clean across all Phase 5 interference modules, models, schemas, routers, and tests. |
+| Level 2 (Static) | Frontend TypeScript | `cd frontend; npm run typecheck` | **Passed** (`0` errors) | Verified Phase 5 types, hooks, API client, and `InterferencePage.tsx`. |
+| Level 3 (Unit) | Microservice unit tests | `..\..\backend\.venv\Scripts\python.exe -m pytest tests -v` (in `services\ecommerce`) | **4/4 Passed** (`0.99s`) | Handler, simulated payment, stressor, and atomic stock checks. |
+| Level 3 & 4 (Unit & Live Integration) | Backend + Live Kind + Prometheus + Interference Suite | `backend\.venv\Scripts\python.exe -m pytest backend -v` | **26/26 Passed** (`65.44s`) | Includes EWMA guardrail & asymmetric matrix tests, perf-resource curve fitting & unsuitability detection, resource-aware model & overview API tests, and `test_live_kind_controlled_profiling_all_stressors_and_competing_service` against live Kind cluster. |
+| Level 3 & 4 (Frontend) | Frontend Vitest + Vite Production Build | `cd frontend; npm test; npm run build` | **21/21 Passed** (`10.10s`) + Build OK (`12.54s`) | Covers all 14 routes including `/interference` (`InterferencePage.tsx`). |
+| Level 5 (Runtime) | Live Kind 14-Pair Profiling Sweep & Browser Inspection | `POST /api/v1/interference/experiments/start` (`exp-fb5941c5`: `checkout, browse, cart` vs `cpu_intensive, memory_intensive, io_intensive, network_intensive, browse`) | **Passed** (`14/24` matrix cells measured, `13.4%` max checkout slowdown, `1.0359` resource-model MAE/RMSE) | Verified `cart` 5-sample perf-resource curve honestly flagged `Unsuitable / Needs Data` (`R^2=0.0134 < 0.50`); inspected `phase5-interference-top.png` and `phase5-interference-full.png`. |
+
+---
+
 ## Phase 4 — Monitoring and Observability Verification Results
 
 | Level | Check / Suite | Command | Result | Scope & Notes |

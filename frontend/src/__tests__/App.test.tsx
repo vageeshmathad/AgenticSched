@@ -268,6 +268,77 @@ const mockResponses: Record<string, unknown> = {
     alerts: [],
     limitations: ['Infrastructure telemetry from Prometheus.'],
   },
+  '/api/v1/interference/overview': {
+    provenance: 'actual',
+    matrix: {
+      rows: ['checkout', 'browse'],
+      cols: ['cpu_intensive', 'memory_intensive'],
+      cells: [
+        {
+          target_service: 'checkout',
+          interferer: 'cpu_intensive',
+          offline_s_ab: 0.24,
+          online_s_ab: 0.26,
+          effective_s_ab: 0.26,
+          sample_count: 18,
+          std_dev: 12.1,
+          confidence: 'medium',
+          provenance: 'actual',
+          updated_at: '2026-12-14T00:00:00Z',
+        },
+      ],
+      provenance: 'actual',
+    },
+    experiments: [
+      {
+        id: 'exp-demo1',
+        name: 'Checkout Contention Sweep',
+        status: 'completed',
+        target_node: 'agenticsched-worker',
+        targets: ['checkout'],
+        interferers: ['cpu_intensive'],
+        repetitions: 2,
+        concurrency: 4,
+        measure_sec: 3,
+        intensity: 2,
+        pairs_completed: 1,
+        pairs_total: 1,
+        error_message: null,
+        started_at: '2026-12-14T00:00:00Z',
+        ended_at: '2026-12-14T00:00:10Z',
+      },
+    ],
+    recent_measurements: [],
+    ewma_history: [],
+    resource_model: {
+      sensitivities: [
+        {
+          service: 'checkout',
+          cpu_sensitivity: 0.65,
+          memory_sensitivity: 0.45,
+          io_sensitivity: 0.35,
+          network_sensitivity: 0.55,
+          provenance: 'actual',
+        },
+      ],
+      node_contention: [
+        {
+          node: 'agenticsched-worker',
+          services_placed: ['checkout', 'cart'],
+          cpu_utilization_pct: 18.0,
+          memory_utilization_pct: 31.0,
+          predicted_interference_score: 0.14,
+          provenance: 'actual',
+        },
+      ],
+      service_estimates: [],
+      mae: 0.08,
+      rmse: 0.09,
+      provenance: 'actual',
+    },
+    perf_resource_fits: [],
+    limitations: ['Unmeasured pairs remain unavailable.'],
+  },
 }
 
 function renderAt(path: string) {
@@ -383,6 +454,17 @@ describe('AgenticSched Phase 1 Frontend', () => {
     expect(screen.getByText('Prometheus UP')).toBeInTheDocument()
     expect(screen.getByText('Targets: 31/31 UP')).toBeInTheDocument()
     expect(screen.getByText('gateway-abc-123')).toBeInTheDocument()
+  })
+
+  it('renders Interference Analysis heatmap and experiment history', async () => {
+    renderAt('/interference')
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Interference Analysis' }),
+      ).toBeInTheDocument()
+    })
+    expect(screen.getAllByText('26.0%').length).toBe(2)
+    expect(screen.getByText('Checkout Contention Sweep')).toBeInTheDocument()
   })
 
   it.each(NAVIGATION_ITEMS.map((item) => [item.label, item.path]))(

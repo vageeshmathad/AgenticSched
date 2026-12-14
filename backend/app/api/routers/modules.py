@@ -26,21 +26,6 @@ def _pending_module(
     )
 
 
-@router.get("/interference/status", response_model=ModuleStatusResponse)
-def get_interference_status() -> ModuleStatusResponse:
-    return _pending_module(
-        module="interference",
-        title="Interference Measurement Engine",
-        target_phase=5,
-        message="Pairwise interference matrix (s_ab) and online EWMA updates activate in Phase 5.",
-        capabilities=[
-            "Isolated vs co-located execution slowdown measurement s_ab = (T_ab - T_a) / T_a",
-            "Online EWMA matrix updates",
-            "Performance-resource profiling & validation",
-        ],
-    )
-
-
 @router.get("/forecasting/status", response_model=ModuleStatusResponse)
 def get_forecasting_status() -> ModuleStatusResponse:
     return _pending_module(

@@ -1,6 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/api/client'
-import type { PlatformSettingsPayload, TimeWindow, WorkloadStartRequest } from '@/types/api'
+import type {
+  InterferenceExperimentStartRequest,
+  PlatformSettingsPayload,
+  TimeWindow,
+  WorkloadStartRequest,
+} from '@/types/api'
 
 export const queryKeys = {
   health: ['health'] as const,
@@ -12,6 +17,7 @@ export const queryKeys = {
   settings: ['settings'] as const,
   workloads: ['workloads'] as const,
   monitoring: (window: TimeWindow) => ['monitoring', window] as const,
+  interference: (window: TimeWindow) => ['interference', window] as const,
   module: (name: string) => ['module', name] as const,
 }
 
@@ -125,6 +131,36 @@ export function useCollectMonitoringMutation(window: TimeWindow) {
     mutationFn: () => apiClient.collectMonitoringSnapshot(window),
     onSuccess: (data) => {
       qc.setQueryData(queryKeys.monitoring(window), data)
+    },
+  })
+}
+
+export function useInterferenceOverviewQuery(window: TimeWindow) {
+  return useQuery({
+    queryKey: queryKeys.interference(window),
+    queryFn: () => apiClient.getInterferenceOverview(window),
+    refetchInterval: (query) =>
+      query.state.data?.experiments.some((e) => e.status === 'running') ? 2_500 : 12_000,
+  })
+}
+
+export function useStartInterferenceMutation(window: TimeWindow) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: InterferenceExperimentStartRequest) =>
+      apiClient.startInterferenceExperiment(payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.interference(window) })
+    },
+  })
+}
+
+export function useStopInterferenceMutation(window: TimeWindow) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (expId: string) => apiClient.stopInterferenceExperiment(expId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.interference(window) })
     },
   })
 }

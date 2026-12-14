@@ -1,6 +1,9 @@
 import type {
   ClusterOverviewResponse,
   HealthResponse,
+  InterferenceExperimentOut,
+  InterferenceExperimentStartRequest,
+  InterferenceOverviewResponse,
   ModuleStatusResponse,
   MonitoringOverviewResponse,
   PlatformSettingsPayload,
@@ -88,6 +91,17 @@ export const apiClient = {
     requestJson<MonitoringOverviewResponse>(`/monitoring/overview?window=${window}`),
   collectMonitoringSnapshot: (window: TimeWindow = '5m') =>
     requestJson<MonitoringOverviewResponse>(`/monitoring/collect?window=${window}`, {
+      method: 'POST',
+    }),
+  getInterferenceOverview: (window: TimeWindow = '5m') =>
+    requestJson<InterferenceOverviewResponse>(`/interference/overview?window=${window}`),
+  startInterferenceExperiment: (payload: InterferenceExperimentStartRequest) =>
+    requestJson<InterferenceExperimentOut>('/interference/experiments/start', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  stopInterferenceExperiment: (expId: string) =>
+    requestJson<InterferenceExperimentOut>(`/interference/experiments/${expId}/stop`, {
       method: 'POST',
     }),
 }

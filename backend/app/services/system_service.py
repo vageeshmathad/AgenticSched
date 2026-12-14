@@ -56,8 +56,11 @@ PHASE_CATALOG: list[PhaseStatusItem] = [
     PhaseStatusItem(
         phase=5,
         name="Interference Measurement Engine",
-        status="pending",
-        summary="Pairwise interference matrix (s_ab) and online EWMA estimator.",
+        status="completed",
+        summary=(
+            "Pairwise interference matrix (s_ab), online EWMA estimator, "
+            "resource-aware model, and perf-resource curves."
+        ),
     ),
     PhaseStatusItem(
         phase=6,
@@ -172,7 +175,7 @@ def get_system_status(db: Session) -> SystemStatusResponse:
         app_name=settings.app_name,
         version=settings.app_version,
         environment=settings.app_env,
-        current_phase=4,
+        current_phase=5,
         uptime_seconds=get_uptime_seconds(),
         database_connected=db_ok,
         kubernetes_reachable=cluster.reachable,

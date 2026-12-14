@@ -372,3 +372,179 @@ export interface MonitoringOverviewResponse {
   alerts: MonitoringAlertOut[]
   limitations: string[]
 }
+
+export interface InterferenceExperimentStartRequest {
+  name: string
+  target_node: string
+  targets: string[]
+  interferers: string[]
+  repetitions: number
+  concurrency: number
+  measure_sec: number
+  warmup_sec: number
+  cooldown_sec: number
+  intensity: number
+  lambda_ewma: number
+  seed: number
+}
+
+export interface InterferenceExperimentOut {
+  id: string
+  name: string
+  status: 'running' | 'completed' | 'stopped' | 'failed'
+  target_node: string
+  targets: string[]
+  interferers: string[]
+  repetitions: number
+  concurrency: number
+  measure_sec: number
+  intensity: number
+  pairs_completed: number
+  pairs_total: number
+  error_message: string | null
+  started_at: string
+  ended_at: string | null
+}
+
+export interface PairMeasurementOut {
+  id: number
+  experiment_id: string
+  target_service: string
+  interferer: string
+  node_name: string
+  sample_count: number
+  t_a_mean_ms: number
+  t_a_median_ms: number
+  t_a_p95_ms: number
+  t_a_std_ms: number
+  throughput_a_rps: number
+  t_ab_mean_ms: number
+  t_ab_median_ms: number
+  t_ab_p95_ms: number
+  t_ab_std_ms: number
+  throughput_ab_rps: number
+  s_ab: number
+  s_ba: number | null
+  cpu_a_cores: number | null
+  cpu_ab_cores: number | null
+  mem_a_mb: number | null
+  mem_ab_mb: number | null
+  throttled_ratio_ab: number | null
+  failure_rate_a: number
+  failure_rate_ab: number
+  background_cpu_delta: number | null
+  recorded_at: string
+}
+
+export interface MatrixCellOut {
+  target_service: string
+  interferer: string
+  offline_s_ab: number | null
+  online_s_ab: number | null
+  effective_s_ab: number | null
+  sample_count: number
+  std_dev: number | null
+  confidence: 'high' | 'medium' | 'low' | 'none'
+  provenance: DataProvenance
+  updated_at: string | null
+}
+
+export interface InterferenceMatrixResponse {
+  rows: string[]
+  cols: string[]
+  cells: MatrixCellOut[]
+  provenance: DataProvenance
+}
+
+export interface EwmaHistoryOut {
+  id: number
+  target_service: string
+  interferer: string
+  previous_estimate: number | null
+  observed_s_ab: number
+  new_estimate: number | null
+  lambda_val: number
+  accepted: boolean
+  rejection_reason: string | null
+  recorded_at: string
+}
+
+export interface ResourceSensitivityOut {
+  service: string
+  cpu_sensitivity: number
+  memory_sensitivity: number
+  io_sensitivity: number
+  network_sensitivity: number
+  provenance: DataProvenance
+}
+
+export interface NodeContentionOut {
+  node: string
+  services_placed: string[]
+  cpu_utilization_pct: number | null
+  memory_utilization_pct: number | null
+  predicted_interference_score: number
+  provenance: DataProvenance
+}
+
+export interface ServiceInterferenceEstimateOut {
+  service: string
+  node: string | null
+  predicted_i: number
+  observed_s_ab: number | null
+  absolute_error: number | null
+  provenance: DataProvenance
+}
+
+export interface ResourceAwareModelResponse {
+  sensitivities: ResourceSensitivityOut[]
+  node_contention: NodeContentionOut[]
+  service_estimates: ServiceInterferenceEstimateOut[]
+  mae: number | null
+  rmse: number | null
+  provenance: DataProvenance
+}
+
+export interface PerfResourceSampleOut {
+  id: number
+  service: string
+  cpu_cores: number
+  request_rate_rps: number
+  throughput_rps: number
+  mean_latency_ms: number
+  p95_latency_ms: number
+  error_rate: number
+  source: string
+  recorded_at: string
+}
+
+export interface PerfResourceFitOut {
+  service: string
+  sample_count: number
+  samples: PerfResourceSampleOut[]
+  alpha_f: number | null
+  beta_f: number | null
+  throughput_r2: number | null
+  throughput_rmse: number | null
+  gamma_f: number | null
+  delay_r2: number | null
+  delay_rmse: number | null
+  suitable: boolean
+  suitability_reason: string
+  recommended_min_cpu_cores: number | null
+  recommended_replicas: number | null
+  target_rps_for_calc: number
+  target_sla_ms_for_calc: number
+  provenance: DataProvenance
+}
+
+export interface InterferenceOverviewResponse {
+  provenance: DataProvenance
+  matrix: InterferenceMatrixResponse
+  experiments: InterferenceExperimentOut[]
+  recent_measurements: PairMeasurementOut[]
+  ewma_history: EwmaHistoryOut[]
+  resource_model: ResourceAwareModelResponse
+  perf_resource_fits: PerfResourceFitOut[]
+  limitations: string[]
+}
