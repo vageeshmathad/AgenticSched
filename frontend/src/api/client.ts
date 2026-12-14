@@ -7,6 +7,9 @@ import type {
   ServiceChainBlueprint,
   ServiceRegistryResponse,
   SystemStatusResponse,
+  WorkloadOverviewResponse,
+  WorkloadRunOut,
+  WorkloadStartRequest,
 } from '@/types/api'
 
 const API_BASE_URL =
@@ -68,4 +71,15 @@ export const apiClient = {
     }),
   getModuleStatus: (modulePath: string) =>
     requestJson<ModuleStatusResponse>(`/${modulePath}/status`),
+  getWorkloadOverview: () =>
+    requestJson<WorkloadOverviewResponse>('/workloads/overview'),
+  startWorkload: (payload: WorkloadStartRequest) =>
+    requestJson<WorkloadRunOut>('/workloads/start', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  stopWorkload: (runId: string) =>
+    requestJson<WorkloadRunOut>(`/workloads/${runId}/stop`, {
+      method: 'POST',
+    }),
 }

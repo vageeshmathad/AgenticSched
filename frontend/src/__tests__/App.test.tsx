@@ -111,6 +111,58 @@ const mockResponses: Record<string, unknown> = {
       migration: 0.1,
     },
   },
+  '/api/v1/workloads/overview': {
+    active_run: null,
+    history: [
+      {
+        id: 'wl-demo1234',
+        scenario: 'steady',
+        status: 'completed',
+        target_url: 'http://127.0.0.1:8080',
+        concurrent_users: 6,
+        spawn_rate: 3,
+        duration_sec: 15,
+        seed: 42,
+        background_jobs: ['cpu_intensive'],
+        background_intensity: 1,
+        active_users: 0,
+        request_count: 120,
+        error_count: 0,
+        failure_rate: 0,
+        throughput_rps: 8.2,
+        avg_latency_ms: 19.4,
+        p95_latency_ms: 38.0,
+        per_class: {
+          checkout: {
+            requests: 20,
+            failures: 0,
+            avg_latency_ms: 35.2,
+            p95_latency_ms: 52.0,
+            rps: 1.4,
+          },
+        },
+        error_message: null,
+        started_at: '2026-12-14T00:00:00Z',
+        ended_at: '2026-12-14T00:00:15Z',
+        provenance: 'synthetic',
+      },
+    ],
+    scenarios: [
+      {
+        name: 'steady',
+        title: 'Steady E-Commerce Traffic',
+        description: 'Constant user load.',
+        task_weights: { login: 10, browse: 30, checkout: 12 },
+        default_background_jobs: ['cpu_intensive'],
+      },
+    ],
+    limits: {
+      max_concurrent_users: 50,
+      max_spawn_rate: 20,
+      max_duration_sec: 600,
+    },
+    provenance: 'synthetic',
+  },
 }
 
 function renderAt(path: string) {
@@ -200,6 +252,22 @@ describe('AgenticSched Phase 1 Frontend', () => {
     await user.click(screen.getByRole('button', { name: /Save Platform Settings/i }))
 
     expect(screen.getByText(/Objective weights must sum to 1\.00/i)).toBeInTheDocument()
+  })
+
+  it('renders Workload Management UI and validates user cap client-side', async () => {
+    const user = userEvent.setup()
+    renderAt('/workloads')
+    await waitFor(() => {
+      expect(screen.getByText('Workload Management')).toBeInTheDocument()
+    })
+    expect(screen.getByText('wl-demo1234')).toBeInTheDocument()
+
+    const usersInput = screen.getByLabelText(/Concurrent Users/i)
+    await user.clear(usersInput)
+    await user.type(usersInput, '99')
+    await user.click(screen.getByRole('button', { name: /Start Workload/i }))
+
+    expect(screen.getByText(/Concurrent users must be between 1 and 50/i)).toBeInTheDocument()
   })
 
   it.each(NAVIGATION_ITEMS.map((item) => [item.label, item.path]))(

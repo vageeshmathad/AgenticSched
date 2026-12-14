@@ -44,8 +44,8 @@ PHASE_CATALOG: list[PhaseStatusItem] = [
     PhaseStatusItem(
         phase=3,
         name="Workload Generation",
-        status="pending",
-        summary="Locust and synthetic multi-scenario traffic generator.",
+        status="completed",
+        summary="Locust and synthetic multi-scenario traffic generator with Redis state.",
     ),
     PhaseStatusItem(
         phase=4,
@@ -172,7 +172,7 @@ def get_system_status(db: Session) -> SystemStatusResponse:
         app_name=settings.app_name,
         version=settings.app_version,
         environment=settings.app_env,
-        current_phase=2,
+        current_phase=3,
         uptime_seconds=get_uptime_seconds(),
         database_connected=db_ok,
         kubernetes_reachable=cluster.reachable,

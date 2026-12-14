@@ -163,3 +163,80 @@ export interface ModuleStatusResponse {
   planned_capabilities: string[]
   items: Record<string, unknown>[]
 }
+
+export type ScenarioName =
+  | 'steady'
+  | 'flash_sale'
+  | 'noisy_neighbour'
+  | 'high_priority_burst'
+  | 'gradual_drift'
+
+export type BackgroundJobType =
+  | 'cpu_intensive'
+  | 'memory_intensive'
+  | 'io_intensive'
+  | 'network_intensive'
+
+export interface WorkloadScenarioInfo {
+  name: ScenarioName
+  title: string
+  description: string
+  task_weights: Record<string, number>
+  default_background_jobs: BackgroundJobType[]
+}
+
+export interface WorkloadStartRequest {
+  scenario: ScenarioName
+  concurrent_users: number
+  spawn_rate: number
+  duration_sec: number
+  seed: number
+  background_jobs: BackgroundJobType[]
+  background_intensity: number
+  target_url: string
+}
+
+export interface WorkloadClassMetric {
+  requests: number
+  failures: number
+  avg_latency_ms: number
+  p95_latency_ms: number
+  rps: number
+}
+
+export interface WorkloadRunOut {
+  id: string
+  scenario: ScenarioName
+  status: 'running' | 'completed' | 'stopped' | 'failed'
+  target_url: string
+  concurrent_users: number
+  spawn_rate: number
+  duration_sec: number
+  seed: number
+  background_jobs: BackgroundJobType[]
+  background_intensity: number
+  active_users: number
+  request_count: number
+  error_count: number
+  failure_rate: number
+  throughput_rps: number
+  avg_latency_ms: number
+  p95_latency_ms: number
+  per_class: Record<string, WorkloadClassMetric>
+  error_message: string | null
+  started_at: string
+  ended_at: string | null
+  provenance: DataProvenance
+}
+
+export interface WorkloadOverviewResponse {
+  active_run: WorkloadRunOut | null
+  history: WorkloadRunOut[]
+  scenarios: WorkloadScenarioInfo[]
+  limits: {
+    max_concurrent_users: number
+    max_spawn_rate: number
+    max_duration_sec: number
+  }
+  provenance: DataProvenance
+}

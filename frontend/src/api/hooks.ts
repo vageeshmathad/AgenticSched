@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/api/client'
-import type { PlatformSettingsPayload } from '@/types/api'
+import type { PlatformSettingsPayload, WorkloadStartRequest } from '@/types/api'
 
 export const queryKeys = {
   health: ['health'] as const,
@@ -10,6 +10,7 @@ export const queryKeys = {
   services: ['services'] as const,
   chains: ['chains'] as const,
   settings: ['settings'] as const,
+  workloads: ['workloads'] as const,
   module: (name: string) => ['module', name] as const,
 }
 
@@ -76,5 +77,35 @@ export function useModuleStatusQuery(moduleName: string) {
   return useQuery({
     queryKey: queryKeys.module(moduleName),
     queryFn: () => apiClient.getModuleStatus(moduleName),
+  })
+}
+
+export function useWorkloadOverviewQuery() {
+  return useQuery({
+    queryKey: queryKeys.workloads,
+    queryFn: apiClient.getWorkloadOverview,
+    refetchInterval: (query) => (query.state.data?.active_run ? 1_500 : 8_000),
+  })
+}
+
+export function useStartWorkloadMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: WorkloadStartRequest) => apiClient.startWorkload(payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.workloads })
+      void qc.invalidateQueries({ queryKey: queryKeys.systemStatus })
+    },
+  })
+}
+
+export function useStopWorkloadMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (runId: string) => apiClient.stopWorkload(runId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.workloads })
+      void qc.invalidateQueries({ queryKey: queryKeys.systemStatus })
+    },
   })
 }

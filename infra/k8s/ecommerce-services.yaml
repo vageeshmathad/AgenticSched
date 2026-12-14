@@ -25,7 +25,7 @@ spec:
       priorityClassName: ecommerce-critical
       containers:
         - name: gateway
-          image: agenticsched/ecommerce-svc:0.1.0
+          image: agenticsched/ecommerce-svc:0.2.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -95,7 +95,7 @@ spec:
       priorityClassName: ecommerce-normal
       containers:
         - name: authentication
-          image: agenticsched/ecommerce-svc:0.1.0
+          image: agenticsched/ecommerce-svc:0.2.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -160,7 +160,7 @@ spec:
       priorityClassName: ecommerce-normal
       containers:
         - name: user
-          image: agenticsched/ecommerce-svc:0.1.0
+          image: agenticsched/ecommerce-svc:0.2.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -225,7 +225,7 @@ spec:
       priorityClassName: ecommerce-normal
       containers:
         - name: catalog
-          image: agenticsched/ecommerce-svc:0.1.0
+          image: agenticsched/ecommerce-svc:0.2.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -290,7 +290,7 @@ spec:
       priorityClassName: ecommerce-normal
       containers:
         - name: search
-          image: agenticsched/ecommerce-svc:0.1.0
+          image: agenticsched/ecommerce-svc:0.2.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -355,7 +355,7 @@ spec:
       priorityClassName: ecommerce-normal
       containers:
         - name: recommendation
-          image: agenticsched/ecommerce-svc:0.1.0
+          image: agenticsched/ecommerce-svc:0.2.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -420,7 +420,7 @@ spec:
       priorityClassName: ecommerce-critical
       containers:
         - name: cart
-          image: agenticsched/ecommerce-svc:0.1.0
+          image: agenticsched/ecommerce-svc:0.2.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -485,7 +485,7 @@ spec:
       priorityClassName: ecommerce-critical
       containers:
         - name: inventory
-          image: agenticsched/ecommerce-svc:0.1.0
+          image: agenticsched/ecommerce-svc:0.2.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -550,7 +550,7 @@ spec:
       priorityClassName: ecommerce-critical
       containers:
         - name: pricing
-          image: agenticsched/ecommerce-svc:0.1.0
+          image: agenticsched/ecommerce-svc:0.2.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -615,7 +615,7 @@ spec:
       priorityClassName: ecommerce-critical
       containers:
         - name: payment
-          image: agenticsched/ecommerce-svc:0.1.0
+          image: agenticsched/ecommerce-svc:0.2.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -680,7 +680,7 @@ spec:
       priorityClassName: ecommerce-critical
       containers:
         - name: shipping
-          image: agenticsched/ecommerce-svc:0.1.0
+          image: agenticsched/ecommerce-svc:0.2.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -745,7 +745,7 @@ spec:
       priorityClassName: ecommerce-critical
       containers:
         - name: order
-          image: agenticsched/ecommerce-svc:0.1.0
+          image: agenticsched/ecommerce-svc:0.2.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -810,7 +810,7 @@ spec:
       priorityClassName: ecommerce-normal
       containers:
         - name: notification
-          image: agenticsched/ecommerce-svc:0.1.0
+          image: agenticsched/ecommerce-svc:0.2.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE
@@ -875,7 +875,7 @@ spec:
       priorityClassName: ecommerce-background-low
       containers:
         - name: background-workers
-          image: agenticsched/ecommerce-svc:0.1.0
+          image: agenticsched/ecommerce-svc:0.2.0
           imagePullPolicy: IfNotPresent
           env:
             - name: SERVICE_ROLE

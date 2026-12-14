@@ -8,6 +8,7 @@ import { OverviewPage } from '@/pages/OverviewPage'
 import { PendingEnginePage } from '@/pages/PendingEnginePage'
 import { ServiceChainsPage } from '@/pages/ServiceChainsPage'
 import { SettingsPage } from '@/pages/SettingsPage'
+import { WorkloadsPage } from '@/pages/WorkloadsPage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -27,15 +28,7 @@ export function AppRoutes() {
         <Route path="/cluster" element={<ClusterPage />} />
         <Route path="/microservices" element={<MicroservicesPage />} />
         <Route path="/service-chains" element={<ServiceChainsPage />} />
-        <Route
-          path="/workloads"
-          element={
-            <PendingEnginePage
-              moduleKey="workloads"
-              subtitle="Locust and synthetic traffic scenarios for user flows and resource stressors."
-            />
-          }
-        />
+        <Route path="/workloads" element={<WorkloadsPage />} />
         <Route
           path="/monitoring"
           element={

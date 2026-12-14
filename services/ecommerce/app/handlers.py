@@ -2,33 +2,33 @@
 
 import asyncio
 import hashlib
+import os
+import tempfile
+import time
 import uuid
 from datetime import UTC, datetime
 from typing import Any
 
 from app.core import call_downstream, pod_identity, simulate_cpu_work
+from app.store import state_store
 from fastapi import APIRouter, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
-# In-pod lightweight state stores for Phase 2 functional workflows
 USERS = {
     "alice@example.com": {"user_id": "usr-001", "name": "Alice Chen", "tier": "prime"},
     "bob@example.com": {"user_id": "usr-002", "name": "Bob Patel", "tier": "standard"},
+    "carol@example.com": {"user_id": "usr-003", "name": "Carol Diaz", "tier": "prime"},
+    "dave@example.com": {"user_id": "usr-004", "name": "Dave Kim", "tier": "standard"},
 }
 
 CATALOG_ITEMS = [
-    {"sku": "SKU-101", "name": "Mechanical Keyboard Pro", "category": "peripherals", "price": 129.0, "stock": 120},
-    {"sku": "SKU-102", "name": "USB-C NVMe Enclosure", "category": "storage", "price": 49.5, "stock": 240},
-    {"sku": "SKU-103", "name": "4K Ergonomic Monitor", "category": "displays", "price": 449.0, "stock": 65},
-    {"sku": "SKU-104", "name": "Noise-Canceling Headset", "category": "audio", "price": 199.0, "stock": 95},
-    {"sku": "SKU-105", "name": "GaN 140W Charger", "category": "power", "price": 79.0, "stock": 300},
+    {"sku": "SKU-101", "name": "Mechanical Keyboard Pro", "category": "peripherals", "price": 129.0, "stock": 500},
+    {"sku": "SKU-102", "name": "USB-C NVMe Enclosure", "category": "storage", "price": 49.5, "stock": 500},
+    {"sku": "SKU-103", "name": "4K Ergonomic Monitor", "category": "displays", "price": 449.0, "stock": 500},
+    {"sku": "SKU-104", "name": "Noise-Canceling Headset", "category": "audio", "price": 199.0, "stock": 500},
+    {"sku": "SKU-105", "name": "GaN 140W Charger", "category": "power", "price": 79.0, "stock": 500},
 ]
 
-CARTS: dict[str, list[dict[str, Any]]] = {
-    "usr-001": [{"sku": "SKU-101", "qty": 1}, {"sku": "SKU-105", "qty": 2}],
-}
-INVENTORY_STOCK: dict[str, int] = {item["sku"]: int(item["stock"]) for item in CATALOG_ITEMS}
-ORDERS: dict[str, dict[str, Any]] = {}
 BACKGROUND_JOBS: list[dict[str, Any]] = []
 
 
@@ -46,8 +46,6 @@ def _trace_headers(
     return headers
 
 
-# ---------- Request Models ----------
-
 class LoginRequest(BaseModel):
     email: str = "alice@example.com"
     password: str = "demo-secret"
@@ -64,17 +62,56 @@ class CheckoutRequest(BaseModel):
     user_id: str = "usr-001"
     payment_method: str = "simulated_card"
     shipping_tier: str = "express"
+    strict_stock: bool = False
 
 
 class BackgroundJobRequest(BaseModel):
     job_type: str = Field(
         default="recommendation_retraining",
-        pattern="^(recommendation_retraining|reporting|inventory_sync|bulk_notifications)$",
+        pattern=(
+            "^(recommendation_retraining|reporting|inventory_sync|bulk_notifications|"
+            "cpu_intensive|memory_intensive|io_intensive|network_intensive)$"
+        ),
     )
     batch_size: int = Field(default=25, ge=1, le=500)
+    intensity: int = Field(default=1, ge=1, le=5)
 
 
-# ---------- Routers per Role ----------
+def _run_bounded_cpu_work(intensity: int) -> dict[str, Any]:
+    # Cap bounded CPU spin so pods do not starve health probes
+    budget_ms = min(150, intensity * 25)
+    deadline = time.perf_counter() + (budget_ms / 1000.0)
+    digest = b"agenticsched"
+    iters = 0
+    while time.perf_counter() < deadline:
+        digest = hashlib.sha256(digest).digest()
+        iters += 1
+    return {"profile": "cpu_intensive", "iterations": iters, "budget_ms": budget_ms}
+
+
+def _run_bounded_memory_work(intensity: int) -> dict[str, Any]:
+    mb = min(8, intensity * 2)
+    buf = bytearray(mb * 1024 * 1024)
+    # Touch pages gently then release immediately
+    step = 4096
+    for idx in range(0, len(buf), step):
+        buf[idx] = 1
+    checksum = len(buf)
+    del buf
+    return {"profile": "memory_intensive", "allocated_mb": mb, "bytes_touched": checksum}
+
+
+def _run_bounded_io_work(intensity: int) -> dict[str, Any]:
+    kb = min(512, intensity * 128)
+    payload = b"X" * (kb * 1024)
+    with tempfile.NamedTemporaryFile(delete=True) as tmp:
+        tmp.write(payload)
+        tmp.flush()
+        os.fsync(tmp.fileno())
+        tmp.seek(0)
+        read_len = len(tmp.read())
+    return {"profile": "io_intensive", "bytes_written_read": read_len}
+
 
 def build_role_router(role: str) -> APIRouter:
     router = APIRouter()
@@ -181,6 +218,44 @@ def build_role_router(role: str) -> APIRouter:
             return {
                 "chain": "checkout",
                 "priority_class": "critical",
+                "trace": [{"step": "gateway", **pod_identity()}, *downstream.pop("trace", [])],
+                **downstream,
+            }
+
+        @router.get("/api/orders/user/{user_id}")
+        async def gw_user_orders(
+            user_id: str,
+            x_request_id: str | None = Header(default=None),
+        ) -> dict[str, Any]:
+            headers = _trace_headers(x_request_id, "order_tracking", "350")
+            downstream = await call_downstream(
+                "order",
+                "GET",
+                f"/order/user/{user_id}",
+                headers=headers,
+            )
+            return {
+                "chain": "order_tracking",
+                "priority_class": "normal",
+                "trace": [{"step": "gateway", **pod_identity()}, *downstream.pop("trace", [])],
+                **downstream,
+            }
+
+        @router.get("/api/orders/{order_id}")
+        async def gw_order_detail(
+            order_id: str,
+            x_request_id: str | None = Header(default=None),
+        ) -> dict[str, Any]:
+            headers = _trace_headers(x_request_id, "order_tracking", "350")
+            downstream = await call_downstream(
+                "order",
+                "GET",
+                f"/order/{order_id}",
+                headers=headers,
+            )
+            return {
+                "chain": "order_tracking",
+                "priority_class": "normal",
                 "trace": [{"step": "gateway", **pod_identity()}, *downstream.pop("trace", [])],
                 **downstream,
             }
@@ -356,8 +431,9 @@ def build_role_router(role: str) -> APIRouter:
         @router.get("/cart/{user_id}")
         async def cart_get(user_id: str) -> dict[str, Any]:
             await simulate_cpu_work(4.0)
+            items = await state_store.get_cart(user_id)
             return {
-                "cart": {"user_id": user_id, "items": CARTS.get(user_id, [])},
+                "cart": {"user_id": user_id, "items": items},
                 "trace": [{"step": "cart", **pod_identity()}],
             }
 
@@ -367,13 +443,7 @@ def build_role_router(role: str) -> APIRouter:
             user_id = str(payload["user_id"])
             sku = str(payload["sku"])
             qty = int(payload["qty"])
-            bucket = CARTS.setdefault(user_id, [])
-            for entry in bucket:
-                if entry["sku"] == sku:
-                    entry["qty"] += qty
-                    break
-            else:
-                bucket.append({"sku": sku, "qty": qty})
+            bucket = await state_store.add_to_cart(user_id, sku, qty)
             return {
                 "cart": {"user_id": user_id, "items": bucket},
                 "trace": [{"step": "cart", **pod_identity()}],
@@ -385,7 +455,9 @@ def build_role_router(role: str) -> APIRouter:
             x_request_id: str | None = Header(default=None),
         ) -> dict[str, Any]:
             await simulate_cpu_work(5.0)
-            items = CARTS.get(payload.user_id) or [{"sku": "SKU-101", "qty": 1}]
+            items = await state_store.get_cart(payload.user_id)
+            if not items:
+                items = [{"sku": "SKU-101", "qty": 1}]
             headers = _trace_headers(x_request_id, "checkout", "600")
             inv_resp = await call_downstream(
                 "inventory",
@@ -396,9 +468,11 @@ def build_role_router(role: str) -> APIRouter:
                     "items": items,
                     "payment_method": payload.payment_method,
                     "shipping_tier": payload.shipping_tier,
+                    "strict_stock": payload.strict_stock,
                 },
                 headers=headers,
             )
+            await state_store.clear_cart(payload.user_id)
             return {
                 **inv_resp,
                 "trace": [{"step": "cart", **pod_identity()}, *inv_resp.pop("trace", [])],
@@ -412,13 +486,10 @@ def build_role_router(role: str) -> APIRouter:
         ) -> dict[str, Any]:
             await simulate_cpu_work(6.0)
             items = payload.get("items", [])
-            for entry in items:
-                sku = entry["sku"]
-                qty = int(entry["qty"])
-                available = INVENTORY_STOCK.get(sku, 100)
-                if available < qty:
-                    raise HTTPException(status_code=409, detail=f"Insufficient stock for {sku}")
-                INVENTORY_STOCK[sku] = max(10, available - qty)
+            strict = bool(payload.get("strict_stock", False))
+            ok, msg = await state_store.reserve_stock(items, strict_stock=strict)
+            if not ok:
+                raise HTTPException(status_code=409, detail=msg)
 
             headers = _trace_headers(x_request_id, "checkout", "600")
             pricing_resp = await call_downstream(
@@ -449,7 +520,6 @@ def build_role_router(role: str) -> APIRouter:
             tax = round(subtotal * 0.08, 2)
             headers = _trace_headers(x_request_id, "checkout", "600")
 
-            # Parallel fan-out: Payment authorization (simulated) || Shipping quotation
             payment_task = call_downstream(
                 "payment",
                 "POST",
@@ -553,7 +623,7 @@ def build_role_router(role: str) -> APIRouter:
                 "created_at": datetime.now(UTC).isoformat(),
                 **payload,
             }
-            ORDERS[order_id] = record
+            await state_store.save_order(record)
             headers = _trace_headers(x_request_id, "checkout", "600")
             notif_resp = await call_downstream(
                 "notification",
@@ -572,6 +642,27 @@ def build_role_router(role: str) -> APIRouter:
                 "trace": [{"step": "order", **pod_identity()}, *notif_resp.get("trace", [])],
             }
 
+        @router.get("/order/user/{user_id}")
+        async def order_list_for_user(user_id: str) -> dict[str, Any]:
+            await simulate_cpu_work(4.0)
+            orders = await state_store.list_user_orders(user_id, limit=10)
+            return {
+                "user_id": user_id,
+                "orders": orders,
+                "trace": [{"step": "order", **pod_identity()}],
+            }
+
+        @router.get("/order/{order_id}")
+        async def order_get(order_id: str) -> dict[str, Any]:
+            await simulate_cpu_work(4.0)
+            order = await state_store.get_order(order_id)
+            if order is None:
+                raise HTTPException(status_code=404, detail=f"Order '{order_id}' not found")
+            return {
+                "order": order,
+                "trace": [{"step": "order", **pod_identity()}],
+            }
+
     elif role == "notification":
         @router.post("/notification/send")
         async def notification_send(payload: dict[str, Any]) -> dict[str, Any]:
@@ -582,20 +673,60 @@ def build_role_router(role: str) -> APIRouter:
                     "order_id": payload.get("order_id"),
                     "channel": payload.get("channel", "email"),
                     "status": "queued",
+                    "payload_bytes": len(str(payload)),
                 },
                 "trace": [{"step": "notification", **pod_identity()}],
             }
 
     elif role == "background-workers":
         @router.post("/background/execute")
-        async def background_execute(payload: BackgroundJobRequest) -> dict[str, Any]:
-            await simulate_cpu_work(25.0)
+        async def background_execute(
+            payload: BackgroundJobRequest,
+            x_request_id: str | None = Header(default=None),
+        ) -> dict[str, Any]:
+            # Map domain job names and explicit stressor types to bounded execution profiles
+            job_type = payload.job_type
+            metrics: dict[str, Any] = {}
+            if job_type in ("cpu_intensive", "recommendation_retraining"):
+                metrics = await asyncio.to_thread(_run_bounded_cpu_work, payload.intensity)
+            elif job_type in ("memory_intensive", "reporting"):
+                metrics = await asyncio.to_thread(_run_bounded_memory_work, payload.intensity)
+            elif job_type in ("io_intensive", "inventory_sync"):
+                metrics = await asyncio.to_thread(_run_bounded_io_work, payload.intensity)
+            elif job_type in ("network_intensive", "bulk_notifications"):
+                headers = _trace_headers(x_request_id, "background")
+                fanout_count = min(5, max(1, payload.intensity))
+                blob = "N" * (min(32, payload.batch_size) * 256)
+                await asyncio.gather(
+                    *[
+                        call_downstream(
+                            "notification",
+                            "POST",
+                            "/notification/send",
+                            json_body={
+                                "order_id": f"bulk-{idx}",
+                                "channel": "bulk",
+                                "digest": blob,
+                            },
+                            headers=headers,
+                        )
+                        for idx in range(fanout_count)
+                    ]
+                )
+                metrics = {
+                    "profile": "network_intensive",
+                    "fanout_requests": fanout_count,
+                    "payload_bytes_per_req": len(blob),
+                }
+
             job = {
                 "job_id": f"bg-{uuid.uuid4().hex[:8]}",
-                "job_type": payload.job_type,
+                "job_type": job_type,
                 "batch_size": payload.batch_size,
+                "intensity": payload.intensity,
                 "status": "completed",
                 "priority_class": "low",
+                "metrics": metrics,
                 "executed_at": datetime.now(UTC).isoformat(),
             }
             BACKGROUND_JOBS.append(job)

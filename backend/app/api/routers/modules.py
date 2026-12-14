@@ -26,24 +26,6 @@ def _pending_module(
     )
 
 
-@router.get("/workloads/status", response_model=ModuleStatusResponse)
-def get_workloads_status() -> ModuleStatusResponse:
-    return _pending_module(
-        module="workloads",
-        title="Workload Generator",
-        target_phase=3,
-        message=(
-            "Locust and synthetic workload engine activates in Phase 3 after "
-            "Phase 2 e-commerce microservices are deployed."
-        ),
-        capabilities=[
-            "Steady, flash-sale, burst, checkout-heavy, noisy-neighbour & drift traffic",
-            "User-flow mix (Browse, Search, Login, Cart, Checkout, Order Tracking)",
-            "CPU, Memory, I/O, and Network stress jobs",
-        ],
-    )
-
-
 @router.get("/monitoring/status", response_model=ModuleStatusResponse)
 def get_monitoring_status() -> ModuleStatusResponse:
     return _pending_module(

@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 from app.core import SERVICE_ROLE, close_http_client, pod_identity
 from app.handlers import build_role_router
+from app.store import state_store
 from fastapi import FastAPI
 
 
@@ -12,6 +13,7 @@ from fastapi import FastAPI
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     yield
     await close_http_client()
+    await state_store.close()
 
 
 app = FastAPI(

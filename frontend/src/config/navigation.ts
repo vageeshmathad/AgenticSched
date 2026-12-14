@@ -56,7 +56,6 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     label: 'Workloads',
     section: 'Telemetry & Intelligence',
     icon: Gauge,
-    phaseBadge: 'P3',
   },
   {
     path: '/monitoring',

@@ -32,5 +32,6 @@ coverage/
 *.log
 logs/
 tmp/
+workloads/runs/
 .DS_Store
 Thumbs.db

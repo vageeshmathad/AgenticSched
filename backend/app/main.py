@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routers import cluster, health, modules, services, settings, system
+from app.api.routers import cluster, health, modules, services, settings, system, workloads
 from app.core.config import get_settings
 from app.core.database import SessionLocal, init_db
 from app.core.exceptions import register_exception_handlers
@@ -76,6 +76,7 @@ def create_app() -> FastAPI:
     application.include_router(cluster.router, prefix=prefix)
     application.include_router(services.router, prefix=prefix)
     application.include_router(settings.router, prefix=prefix)
+    application.include_router(workloads.router, prefix=prefix)
     application.include_router(modules.router, prefix=prefix)
 
     return application
