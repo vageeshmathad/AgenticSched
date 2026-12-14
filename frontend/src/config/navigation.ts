@@ -86,7 +86,6 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     label: 'Agentic AI',
     section: 'Scheduling & Control',
     icon: Bot,
-    phaseBadge: 'P8',
   },
   {
     path: '/scheduling',

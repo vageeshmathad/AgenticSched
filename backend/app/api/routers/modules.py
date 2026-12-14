@@ -26,24 +26,6 @@ def _pending_module(
     )
 
 
-@router.get("/agent/status", response_model=ModuleStatusResponse)
-def get_agent_status() -> ModuleStatusResponse:
-    return _pending_module(
-        module="agent",
-        title="Agentic AI Supervisor",
-        target_phase=8,
-        message=(
-            "Tool-calling supervisory loop, guardrails, and rule-based fallback "
-            "activate in Phase 8."
-        ),
-        capabilities=[
-            "Structured JSON action proposals with auditable rationale",
-            "Strict validation guardrails, cooldowns, migration budgets & rollback",
-            "Operator approval mode and rule-based fallback",
-        ],
-    )
-
-
 @router.get("/scheduling/status", response_model=ModuleStatusResponse)
 def get_scheduling_status() -> ModuleStatusResponse:
     return _pending_module(

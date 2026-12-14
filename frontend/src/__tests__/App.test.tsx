@@ -526,6 +526,106 @@ const mockResponses: Record<string, unknown> = {
     nodes_preview: [],
     meta: { proposal_only: true },
   },
+  '/api/v1/agent/overview': {
+    supervisor: {
+      status: 'active',
+      agent_mode: 'approval_required',
+      decision_mode: 'deterministic_fallback',
+      llm_provider: 'rule_fallback',
+      llm_key_configured: false,
+      llm_operational: false,
+      fallback_active: true,
+      autonomous_execution_enabled: false,
+      latest_decision_id: 'dec-demo1',
+      latest_situation: 'flash_sale_spike',
+      pending_recommendations_count: 1,
+      latest_confidence: 'moderate_evidence',
+      message: 'Active in deterministic fallback mode',
+    },
+    current_assessment: {
+      situation_type: 'flash_sale_spike',
+      severity: 'warning',
+      confidence_level: 'moderate_evidence',
+      affected_services: ['gateway', 'checkout'],
+      relevant_classes: ['checkout', 'cart'],
+      detected_risks: ['Flash-sale burst requires checkout protection'],
+      evidence_reasons: ['Kubernetes cluster connected'],
+      data_provenance: 'actual',
+      freshness_sec: 1.5,
+      observations: [],
+    },
+    latest_decision: {
+      id: 'dec-demo1',
+      idempotency_key: null,
+      trigger: 'manual_operator',
+      scenario: 'flash_sale',
+      decision_mode: 'deterministic_fallback',
+      llm_provider: 'rule_fallback',
+      llm_model: null,
+      status: 'completed',
+      situation_type: 'flash_sale_spike',
+      severity: 'warning',
+      confidence_level: 'moderate_evidence',
+      affected_services: ['gateway', 'checkout'],
+      relevant_classes: ['checkout'],
+      workflow_steps: [
+        {
+          step: 'observation_and_assessment',
+          status: 'completed',
+          detail: 'Flash-sale spike assessed safely',
+        },
+      ],
+      candidate_comparisons: [],
+      warnings: [],
+      summary: 'Deterministic fallback decision ready',
+      explanation: 'Protect checkout capacity under flash sale.',
+      started_at: '2026-12-14T00:00:00Z',
+      completed_at: '2026-12-14T00:00:04Z',
+      observations: [],
+      tool_calls: [
+        {
+          step_order: 1,
+          tool_name: 'get_cluster_status',
+          input_payload: {},
+          output_payload: { reachable: true },
+          status: 'ok',
+          duration_ms: 8.4,
+          error_message: null,
+          called_at: '2026-12-14T00:00:01Z',
+        },
+      ],
+      recommendation: {
+        id: 'rec-demo1',
+        decision_id: 'dec-demo1',
+        status: 'awaiting_review',
+        action_type: 'protect_checkout',
+        optimization_run_id: 'opt-demo9999',
+        solution_key: 'nsga2-p1',
+        feasible: true,
+        validation_passed: true,
+        confidence_level: 'moderate_evidence',
+        checkout_latency_ms: 194.2,
+        sla_violation_rate: 0.0,
+        total_replicas: 18,
+        total_migrations: 2,
+        expected_delta: { service_changes: [] },
+        validation_results: [
+          { check_name: 'optimization_feasibility', passed: true, detail: 'Feasible' },
+        ],
+        uncertainty_notes: [],
+        rationale: 'Selected feasible checkout protection placement.',
+        proposal_only: true,
+        expires_at: '2026-12-14T01:00:00Z',
+        created_at: '2026-12-14T00:00:04Z',
+        reviews: [],
+      },
+      duplicate_reused: false,
+    },
+    recommendations: [],
+    decision_history: [],
+    policies: [],
+    activity_timeline: [],
+  },
 }
 
 function renderAt(path: string) {
@@ -676,6 +776,18 @@ describe('AgenticSched Phase 1 Frontend', () => {
     expect(screen.getByText('194.2 ms')).toBeInTheDocument()
     expect(screen.getByText('Constraints Satisfied')).toBeInTheDocument()
     expect(screen.getByText(/Pareto compromise across SLA and interference/i)).toBeInTheDocument()
+  })
+
+  it('renders Agentic AI Supervisor assessment, fallback badge, and review workflow', async () => {
+    renderAt('/agentic-ai')
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Agentic AI Supervisor' }),
+      ).toBeInTheDocument()
+    })
+    expect(screen.getByText('Deterministic Fallback Active')).toBeInTheDocument()
+    expect(screen.getByText('get_cluster_status')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Approve Proposal/i })).toBeInTheDocument()
   })
 
   it.each(NAVIGATION_ITEMS.map((item) => [item.label, item.path]))(

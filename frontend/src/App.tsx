@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ThemeProvider } from '@/components/ThemeProvider'
 import { AppShell } from '@/components/layout/AppShell'
+import { AgenticAiPage } from '@/pages/AgenticAiPage'
 import { ClusterPage } from '@/pages/ClusterPage'
 import { ForecastingPage } from '@/pages/ForecastingPage'
 import { InterferencePage } from '@/pages/InterferencePage'
@@ -37,15 +38,7 @@ export function AppRoutes() {
         <Route path="/interference" element={<InterferencePage />} />
         <Route path="/forecasting" element={<ForecastingPage />} />
         <Route path="/optimization" element={<OptimizationPage />} />
-        <Route
-          path="/agentic-ai"
-          element={
-            <PendingEnginePage
-              moduleKey="agent"
-              subtitle="Tool-calling supervisory agent with structured decisions, guardrails, and approval flow."
-            />
-          }
-        />
+        <Route path="/agentic-ai" element={<AgenticAiPage />} />
         <Route
           path="/scheduling"
           element={

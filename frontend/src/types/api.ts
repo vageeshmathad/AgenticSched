@@ -788,3 +788,190 @@ export interface OptimizationOverviewResponse {
   nodes_preview: NodeCapacityInput[]
   meta: Record<string, unknown>
 }
+
+export type ConfidenceLevel =
+  | 'high_evidence'
+  | 'moderate_evidence'
+  | 'low_evidence'
+  | 'insufficient_evidence'
+
+export type RecommendationStatus =
+  | 'draft'
+  | 'awaiting_review'
+  | 'approved'
+  | 'rejected'
+  | 'expired'
+  | 'superseded'
+
+export interface ObservationItemOut {
+  category: string
+  metric_key: string
+  value: unknown
+  unit: string | null
+  source: string
+  provenance: DataProvenance
+  freshness_sec: number | null
+  available: boolean
+  observed_at: string
+}
+
+export interface WorkflowStepOut {
+  step: string
+  status: 'completed' | 'skipped' | 'failed'
+  detail: string
+}
+
+export interface SituationAssessmentOut {
+  situation_type: string
+  severity: 'info' | 'warning' | 'critical'
+  confidence_level: ConfidenceLevel
+  affected_services: string[]
+  relevant_classes: string[]
+  detected_risks: string[]
+  evidence_reasons: string[]
+  data_provenance: DataProvenance
+  freshness_sec: number | null
+  observations: ObservationItemOut[]
+}
+
+export interface ToolCallOut {
+  step_order: number
+  tool_name: string
+  input_payload: Record<string, unknown>
+  output_payload: Record<string, unknown>
+  status: 'ok' | 'error' | 'rejected'
+  duration_ms: number
+  error_message: string | null
+  called_at: string
+}
+
+export interface ValidationCheckOut {
+  check_name: string
+  passed: boolean
+  detail: string
+}
+
+export interface ReviewRecordOut {
+  id: number
+  recommendation_id: string
+  action: 'approved' | 'rejected'
+  reviewer_id: string
+  reviewer_role: string
+  comment: string | null
+  reviewed_at: string
+}
+
+export interface AgentRecommendationOut {
+  id: string
+  decision_id: string
+  status: RecommendationStatus
+  action_type: string
+  optimization_run_id: string | null
+  solution_key: string | null
+  feasible: boolean
+  validation_passed: boolean
+  confidence_level: ConfidenceLevel
+  checkout_latency_ms: number | null
+  sla_violation_rate: number | null
+  total_replicas: number | null
+  total_migrations: number | null
+  expected_delta: {
+    service_changes?: Array<{
+      service: string
+      current_replicas: number
+      recommended_replicas: number
+      delta: number
+      node_distribution: Record<string, number>
+    }>
+    chain_latencies_ms?: Record<string, number>
+  }
+  validation_results: ValidationCheckOut[]
+  uncertainty_notes: string[]
+  rationale: string
+  proposal_only: boolean
+  expires_at: string
+  created_at: string
+  reviews: ReviewRecordOut[]
+}
+
+export interface AgentDecisionDetailOut {
+  id: string
+  idempotency_key: string | null
+  trigger: string
+  scenario: string
+  decision_mode: 'deterministic_fallback' | 'llm_assisted' | 'human_override'
+  llm_provider: string
+  llm_model: string | null
+  status: string
+  situation_type: string
+  severity: 'info' | 'warning' | 'critical'
+  confidence_level: ConfidenceLevel
+  affected_services: string[]
+  relevant_classes: string[]
+  workflow_steps: WorkflowStepOut[]
+  candidate_comparisons: Array<Record<string, unknown>>
+  warnings: string[]
+  summary: string
+  explanation: string
+  started_at: string
+  completed_at: string | null
+  observations: ObservationItemOut[]
+  tool_calls: ToolCallOut[]
+  recommendation: AgentRecommendationOut | null
+  duplicate_reused: boolean
+}
+
+export interface AgentPolicyOut {
+  scenario: string
+  cpu_high_pct: number
+  mem_high_pct: number
+  latency_sla_ratio: number
+  intf_high_threshold: number
+  max_migrations: number
+  recommendation_ttl_sec: number
+  protect_checkout: boolean
+  policy_summary: string
+  updated_at: string
+}
+
+export interface AgentActivityItemOut {
+  timestamp: string
+  event_type: string
+  decision_id: string
+  status: string
+  detail: string
+}
+
+export interface AgentStatusSummaryOut {
+  status: 'active' | 'disabled'
+  agent_mode: 'disabled' | 'approval_required' | 'autonomous'
+  decision_mode: 'deterministic_fallback' | 'llm_assisted'
+  llm_provider: string
+  llm_key_configured: boolean
+  llm_operational: boolean
+  fallback_active: boolean
+  autonomous_execution_enabled: boolean
+  latest_decision_id: string | null
+  latest_situation: string | null
+  pending_recommendations_count: number
+  latest_confidence: ConfidenceLevel | null
+  message: string
+}
+
+export interface AgentOverviewResponse {
+  supervisor: AgentStatusSummaryOut
+  current_assessment: SituationAssessmentOut
+  latest_decision: AgentDecisionDetailOut | null
+  recommendations: AgentRecommendationOut[]
+  decision_history: AgentDecisionDetailOut[]
+  policies: AgentPolicyOut[]
+  activity_timeline: AgentActivityItemOut[]
+}
+
+export interface AgentDecisionRunRequest {
+  scenario: OptScenario
+  trigger?: 'manual_operator' | 'scheduled_check' | 'workload_alert'
+  source: OptSource
+  seed: number
+  idempotency_key?: string | null
+}

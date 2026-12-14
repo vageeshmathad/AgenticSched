@@ -5,6 +5,19 @@
 
 ---
 
+## Phase 8 — Agentic AI Supervisor Verification Results
+
+| Level | Check / Suite | Command | Result | Scope & Notes |
+|-------|---------------|---------|--------|---------------|
+| Level 2 (Static) | Python lint (`backend`, `services/ecommerce`, `workloads`) | `backend\.venv\Scripts\python.exe -m ruff check backend services\ecommerce workloads` | **Passed** (`All checks passed!`) | Clean across `agent/`, `models/agent.py`, `schemas/agent.py`, `routers/agent.py`, and `test_agent.py`. |
+| Level 2 (Static) | Frontend TypeScript | `cd frontend; npm run typecheck` | **Passed** (`0` errors) | Verified all Phase 8 types, RBAC client headers, hooks, and `AgenticAiPage.tsx`. |
+| Level 3 (Unit) | Microservice unit tests | `..\..\backend\.venv\Scripts\python.exe -m pytest tests -v` (in `services\ecommerce`) | **4/4 Passed** (`1.06s`) | Handler, simulated payment, stressor, and atomic stock checks. |
+| Level 3 & 4 (Unit, Security & Live Integration) | Full Backend + Live Kind + Security Guardrail Suite | `backend\.venv\Scripts\python.exe -m pytest backend -v` + post-wrap `pytest backend\tests\test_agent.py -v` | **32/32 Passed** (`127.36s`) + **3/3 Passed** (`15.80s`) | Includes missing/stale telemetry (`None` never `0`), disallowed tool rejection (`kubectl_delete`), prompt-injection sanitization, malformed LLM JSON fallback, infeasible/expired approval block (`422`), unauthorized RBAC `viewer` block (`403`), idempotency reuse, and all Phases 1–7 live Kind tests. |
+| Level 3 & 4 (Frontend) | Frontend Vitest + Vite Production Build | `cd frontend; npm test; npm run build` | **24/24 Passed** (`10.42s`) + Build OK (`12.52s`) | Covers all 14 routes including `/agentic-ai` (`AgenticAiPage.tsx`). |
+| Level 5 (Runtime) | Live Kind Multi-Scenario Supervisor & Browser Inspection | `run_agent_exp.py` (5 scenarios + RBAC 403/200) + `http://127.0.0.1:5173/agentic-ai` | **Passed** (`11/11` guardrails passed across 5 scenarios; `RBAC 403/200`) | Inspected live `dec-fb1acb2e` / `rec-1a50ace7` (`awaiting_review`, `7` tool calls) in `phase8-agentic-top.png` and `phase8-agentic-full.png`. |
+
+---
+
 ## Phase 7 — Mathematical Optimization Engine Verification Results
 
 | Level | Check / Suite | Command | Result | Scope & Notes |

@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routers import (
+    agent,
     cluster,
     forecasting,
     health,
@@ -121,6 +122,7 @@ def create_app() -> FastAPI:
     application.include_router(interference.router, prefix=prefix)
     application.include_router(forecasting.router, prefix=prefix)
     application.include_router(optimization.router, prefix=prefix)
+    application.include_router(agent.router, prefix=prefix)
     application.include_router(modules.router, prefix=prefix)
 
     return application

@@ -1,4 +1,8 @@
 import type {
+  AgentDecisionDetailOut,
+  AgentDecisionRunRequest,
+  AgentOverviewResponse,
+  AgentRecommendationOut,
   ClusterOverviewResponse,
   ForecastingOverviewResponse,
   ForecastRunOut,
@@ -131,4 +135,24 @@ export const apiClient = {
     }),
   getOptimizationRun: (runId: string) =>
     requestJson<OptimizationRunDetailOut>(`/optimization/runs/${runId}`),
+  getAgentOverview: () => requestJson<AgentOverviewResponse>('/agent/overview'),
+  runAgentDecision: (payload: AgentDecisionRunRequest) =>
+    requestJson<AgentDecisionDetailOut>('/agent/decisions/run', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  reviewAgentRecommendation: (
+    recommendationId: string,
+    action: 'approve' | 'reject',
+    comment: string,
+    role: 'operator' | 'viewer' = 'operator',
+  ) =>
+    requestJson<AgentRecommendationOut>(`/agent/recommendations/${recommendationId}/${action}`, {
+      method: 'POST',
+      headers: {
+        'X-Actor-Role': role,
+        'X-Actor-Id': role === 'operator' ? 'lead-operator' : 'guest-viewer',
+      },
+      body: JSON.stringify({ comment: comment || null }),
+    }),
 }

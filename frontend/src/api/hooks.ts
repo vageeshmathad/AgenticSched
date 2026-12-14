@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/api/client'
 import type {
+  AgentDecisionRunRequest,
   ForecastRunRequest,
   InterferenceExperimentStartRequest,
   OptimizationRunRequest,
@@ -24,6 +25,7 @@ export const queryKeys = {
   forecastSeries: (reqClass: string, model: string) =>
     ['forecastSeries', reqClass, model] as const,
   optimization: ['optimization'] as const,
+  agent: ['agent'] as const,
   module: (name: string) => ['module', name] as const,
 }
 
@@ -213,6 +215,45 @@ export function useRunOptimizationMutation() {
     mutationFn: (payload: OptimizationRunRequest) => apiClient.runOptimization(payload),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.optimization })
+    },
+  })
+}
+
+export function useAgentOverviewQuery() {
+  return useQuery({
+    queryKey: queryKeys.agent,
+    queryFn: apiClient.getAgentOverview,
+    refetchInterval: 15_000,
+  })
+}
+
+export function useRunAgentDecisionMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: AgentDecisionRunRequest) => apiClient.runAgentDecision(payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.agent })
+      void qc.invalidateQueries({ queryKey: queryKeys.optimization })
+    },
+  })
+}
+
+export function useReviewRecommendationMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      recommendationId,
+      action,
+      comment,
+      role,
+    }: {
+      recommendationId: string
+      action: 'approve' | 'reject'
+      comment: string
+      role: 'operator' | 'viewer'
+    }) => apiClient.reviewAgentRecommendation(recommendationId, action, comment, role),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.agent })
     },
   })
 }
