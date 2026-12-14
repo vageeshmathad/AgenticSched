@@ -1,0 +1,165 @@
+export type DataProvenance = 'actual' | 'simulated' | 'synthetic' | 'blueprint' | 'unavailable'
+
+export interface HealthResponse {
+  status: 'ok' | 'degraded'
+  service: string
+  version: string
+  environment: string
+  timestamp: string
+  uptime_seconds: number
+  provenance: DataProvenance
+}
+
+export interface ReadinessCheck {
+  name: string
+  ready: boolean
+  detail: string
+}
+
+export interface ReadinessResponse {
+  status: 'ready' | 'degraded'
+  timestamp: string
+  checks: ReadinessCheck[]
+  provenance: DataProvenance
+}
+
+export interface HostRuntimeMetrics {
+  cpu_percent: number
+  memory_percent: number
+  memory_used_mb: number
+  memory_total_mb: number
+  cpu_count_logical: number
+  provenance: DataProvenance
+}
+
+export interface PhaseStatusItem {
+  phase: number
+  name: string
+  status: 'completed' | 'in_progress' | 'pending'
+  summary: string
+}
+
+export interface AuditEventOut {
+  id: number
+  event_type: string
+  source: string
+  severity: string
+  message: string
+  created_at: string
+}
+
+export interface SystemStatusResponse {
+  app_name: string
+  version: string
+  environment: string
+  current_phase: number
+  uptime_seconds: number
+  database_connected: boolean
+  kubernetes_reachable: boolean
+  prometheus_reachable: boolean
+  llm_provider: string
+  llm_key_configured: boolean
+  host_metrics: HostRuntimeMetrics
+  phases: PhaseStatusItem[]
+  recent_events: AuditEventOut[]
+  provenance: DataProvenance
+}
+
+export interface ClusterNodeOut {
+  name: string
+  role: string
+  ready: boolean
+  kubelet_version: string
+  os_image: string
+  cpu_capacity: string
+  memory_capacity: string
+}
+
+export interface ClusterPodOut {
+  name: string
+  namespace: string
+  node_name: string | null
+  phase: string
+  ready: boolean
+}
+
+export interface ClusterOverviewResponse {
+  reachable: boolean
+  context: string
+  namespace: string
+  cluster_status: 'connected' | 'unreachable'
+  message: string
+  node_count: number
+  pod_count: number
+  nodes: ClusterNodeOut[]
+  pods: ClusterPodOut[]
+  checked_at: string
+  provenance: DataProvenance
+}
+
+export interface MicroserviceBlueprint {
+  id: string
+  name: string
+  tier: 'gateway' | 'core' | 'critical' | 'background'
+  criticality: 'critical' | 'high' | 'normal' | 'deferrable'
+  chains: string[]
+  deployed: boolean
+  target_phase: number
+  description: string
+}
+
+export interface ServiceChainStep {
+  from_service: string
+  to_service: string
+  parallel_group: string | null
+}
+
+export interface ServiceChainBlueprint {
+  id: string
+  name: string
+  priority_class: 'critical' | 'high' | 'normal' | 'low'
+  target_sla_ms: number | null
+  services: string[]
+  edges: ServiceChainStep[]
+  notes: string
+}
+
+export interface ServiceRegistryResponse {
+  deployed_count: number
+  blueprint_count: number
+  services: MicroserviceBlueprint[]
+  chains: ServiceChainBlueprint[]
+  provenance: DataProvenance
+  note: string
+}
+
+export interface OptimizerWeights {
+  sla: number
+  interference: number
+  balance: number
+  cost: number
+  migration: number
+}
+
+export interface PlatformSettingsPayload {
+  monitoring_interval_sec: number
+  agent_mode: 'disabled' | 'approval_required' | 'autonomous'
+  llm_provider: 'rule_fallback' | 'openai' | 'gemini' | 'anthropic' | 'ollama'
+  checkout_sla_ms: number
+  max_background_deferral_sec: number
+  rescheduling_cooldown_sec: number
+  migration_budget_per_cycle: number
+  theme_preference: 'dark' | 'light'
+  optimizer_weights: OptimizerWeights
+}
+
+export interface ModuleStatusResponse {
+  module: string
+  title: string
+  target_phase: number
+  status: 'active' | 'pending_phase'
+  data_provenance: DataProvenance
+  message: string
+  planned_capabilities: string[]
+  items: Record<string, unknown>[]
+}

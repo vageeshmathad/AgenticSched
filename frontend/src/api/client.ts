@@ -1,0 +1,71 @@
+import type {
+  ClusterOverviewResponse,
+  HealthResponse,
+  ModuleStatusResponse,
+  PlatformSettingsPayload,
+  ReadinessResponse,
+  ServiceChainBlueprint,
+  ServiceRegistryResponse,
+  SystemStatusResponse,
+} from '@/types/api'
+
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || '/api/v1'
+
+export class ApiError extends Error {
+  status: number
+  code: string
+  details?: unknown
+
+  constructor(message: string, status: number, code = 'api_error', details?: unknown) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = code
+    this.details = details
+  }
+}
+
+async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init?.headers ?? {}),
+    },
+    ...init,
+  })
+
+  const text = await response.text()
+  const payload = text ? JSON.parse(text) : null
+
+  if (!response.ok) {
+    const errObj = payload?.error
+    throw new ApiError(
+      errObj?.message || `Request failed with status ${response.status}`,
+      response.status,
+      errObj?.code || 'http_error',
+      errObj?.details,
+    )
+  }
+
+  return payload as T
+}
+
+export const apiClient = {
+  getHealth: () => requestJson<HealthResponse>('/health'),
+  getReadiness: () => requestJson<ReadinessResponse>('/health/ready'),
+  getSystemStatus: () => requestJson<SystemStatusResponse>('/system/status'),
+  getClusterOverview: () => requestJson<ClusterOverviewResponse>('/cluster/overview'),
+  probeCluster: () =>
+    requestJson<ClusterOverviewResponse>('/cluster/probe', { method: 'POST' }),
+  getServiceRegistry: () => requestJson<ServiceRegistryResponse>('/services/registry'),
+  getServiceChains: () => requestJson<ServiceChainBlueprint[]>('/services/chains'),
+  getSettings: () => requestJson<PlatformSettingsPayload>('/settings'),
+  updateSettings: (payload: PlatformSettingsPayload) =>
+    requestJson<PlatformSettingsPayload>('/settings', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  getModuleStatus: (modulePath: string) =>
+    requestJson<ModuleStatusResponse>(`/${modulePath}/status`),
+}
