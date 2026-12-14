@@ -37,7 +37,7 @@ export function AgenticAiPage() {
   const [source, setSource] = useState<OptSource>('auto')
   const [seed, setSeed] = useState(42)
   const [reviewComment, setReviewComment] = useState('')
-  const [actorRole, setActorRole] = useState<'operator' | 'viewer'>('operator')
+  const [bearerToken, setBearerToken] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
 
   const overviewQuery = useAgentOverviewQuery()
@@ -84,13 +84,13 @@ export function AgenticAiPage() {
         recommendationId: activeRec.id,
         action,
         comment: reviewComment,
-        role: actorRole,
+        bearerToken,
       },
       {
         onSuccess: (updated) => {
           setReviewComment('')
           setNotice(
-            `Recommendation ${updated.id} ${updated.status} by ${actorRole}. Proposal-only (no Kubernetes changes applied).`,
+            `Recommendation ${updated.id} ${updated.status} (proposal-only; zero Kubernetes mutations executed).`,
           )
         },
       },
@@ -362,8 +362,9 @@ export function AgenticAiPage() {
                     <div className="font-mono font-semibold">{activeRec.total_replicas ?? '—'}</div>
                   </div>
                   <div className="rounded border border-border bg-muted/15 p-2">
-                    <div className="text-[10px] text-muted-foreground">Migrations</div>
+                    <div className="text-[10px] text-muted-foreground">Proposed Reallocs</div>
                     <div className="font-mono font-semibold">{activeRec.total_migrations ?? '—'}</div>
+                    <div className="text-[9px] text-muted-foreground">0 K8s executed</div>
                   </div>
                 </div>
 
@@ -438,15 +439,14 @@ export function AgenticAiPage() {
               <>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="space-y-1 text-xs">
-                    <span className="text-muted-foreground">Reviewer Role (RBAC Check)</span>
-                    <select
-                      value={actorRole}
-                      onChange={(e) => setActorRole(e.target.value as 'operator' | 'viewer')}
-                      className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm"
-                    >
-                      <option value="operator">Operator (Authorized)</option>
-                      <option value="viewer">Viewer (Read-Only / 403 Test)</option>
-                    </select>
+                    <span className="text-muted-foreground">Operator Bearer JWT</span>
+                    <input
+                      type="password"
+                      value={bearerToken}
+                      onChange={(e) => setBearerToken(e.target.value)}
+                      placeholder="Paste server-signed HS256 JWT"
+                      className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm font-mono"
+                    />
                   </label>
                   <label className="space-y-1 text-xs">
                     <span className="text-muted-foreground">Review Comment (Optional)</span>

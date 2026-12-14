@@ -8,6 +8,8 @@ from app.agent.llm_client import consult_llm_if_configured
 from app.agent.observer import collect_and_assess
 from app.agent.policies import ensure_default_policies, get_policy_for_scenario
 from app.agent.tools import execute_whitelisted_tool, sanitize_untrusted_text
+from app.agent.validator import validate_candidate_recommendation
+from app.core.auth import issue_actor_jwt
 from app.core.database import get_db
 from app.models.agent import AgentDecisionRecord, AgentRecommendationRecord
 from app.schemas.common import (
@@ -305,23 +307,79 @@ def test_negative_infeasible_expired_unauthorized_and_review_workflow(
     assert dup.json()["id"] == d1["id"]
     assert dup.json()["duplicate_reused"] is True
 
-    # 3. Unauthorized viewer cannot approve or reject -> 403 Forbidden
-    unauth = test_client.post(
-        f"/api/v1/agent/recommendations/{rec['id']}/approve",
-        json={"comment": "try viewer"},
-        headers={"X-Actor-Role": "viewer", "X-Actor-Id": "bob"},
-    )
-    assert unauth.status_code == 403
+    # Verify migration terminology separation in expected_delta
+    assert rec["expected_delta"]["executed_k8s_migrations"] == 0
+    assert "replica_scale_delta" in rec["expected_delta"]
+    assert "proposed_node_reassignments" in rec["expected_delta"]
 
-    # 4. Authorized operator approves -> succeeds and persists audit review
+    # 3. Missing auth -> 401; forged X-Actor-Role header WITHOUT JWT -> 401 (ignored!)
+    no_auth = test_client.post(
+        f"/api/v1/agent/recommendations/{rec['id']}/approve",
+        json={"comment": "no token"},
+    )
+    assert no_auth.status_code == 401
+
+    spoof_no_jwt = test_client.post(
+        f"/api/v1/agent/recommendations/{rec['id']}/approve",
+        json={"comment": "spoof header"},
+        headers={"X-Actor-Role": "operator", "X-Actor-Id": "evil"},
+    )
+    assert spoof_no_jwt.status_code == 401
+
+    # Tampered & expired JWT -> 401
+    op_jwt = issue_actor_jwt(actor_id="alice", role="operator", ttl_sec=300)
+    tampered_jwt = op_jwt[:-4] + "AAAA"
+    assert (
+        test_client.post(
+            f"/api/v1/agent/recommendations/{rec['id']}/approve",
+            json={"comment": "tampered"},
+            headers={"Authorization": f"Bearer {tampered_jwt}"},
+        ).status_code
+        == 401
+    )
+    expired_jwt = issue_actor_jwt(actor_id="alice", role="operator", ttl_sec=-10)
+    assert (
+        test_client.post(
+            f"/api/v1/agent/recommendations/{rec['id']}/approve",
+            json={"comment": "expired"},
+            headers={"Authorization": f"Bearer {expired_jwt}"},
+        ).status_code
+        == 401
+    )
+
+    # Viewer / Student JWT even WITH spoofed X-Actor-Role: admin -> 403 Forbidden
+    viewer_jwt = issue_actor_jwt(actor_id="bob", role="viewer", ttl_sec=300)
+    student_jwt = issue_actor_jwt(actor_id="stu1", role="student", ttl_sec=300)
+    assert (
+        test_client.post(
+            f"/api/v1/agent/recommendations/{rec['id']}/approve",
+            json={"comment": "try viewer + spoof"},
+            headers={
+                "Authorization": f"Bearer {viewer_jwt}",
+                "X-Actor-Role": "admin",
+            },
+        ).status_code
+        == 403
+    )
+    assert (
+        test_client.post(
+            f"/api/v1/agent/recommendations/{rec['id']}/reject",
+            json={"comment": "try student"},
+            headers={"Authorization": f"Bearer {student_jwt}"},
+        ).status_code
+        == 403
+    )
+
+    # 4. Verified operator JWT approves -> succeeds and logs JWT actor identity
     ok_app = test_client.post(
         f"/api/v1/agent/recommendations/{rec['id']}/approve",
         json={"comment": "Reviewed feasible headroom and latency"},
-        headers={"X-Actor-Role": "operator", "X-Actor-Id": "alice"},
+        headers={"Authorization": f"Bearer {op_jwt}"},
     )
     assert ok_app.status_code == 200
     assert ok_app.json()["status"] == "approved"
-    assert len(ok_app.json()["reviews"]) == 1
+    assert ok_app.json()["reviews"][0]["reviewer_id"] == "alice"
+    assert ok_app.json()["reviews"][0]["reviewer_role"] == "operator"
 
     # 5. Force an infeasible optimization candidate in DB & prove approval is blocked (422)
     db = next(test_client.app.dependency_overrides[get_db]())
@@ -359,14 +417,14 @@ def test_negative_infeasible_expired_unauthorized_and_review_workflow(
     bad_app = test_client.post(
         "/api/v1/agent/recommendations/rec-infeas1/approve",
         json={"comment": "force approve infeasible"},
-        headers={"X-Actor-Role": "operator"},
+        headers={"Authorization": f"Bearer {op_jwt}"},
     )
     assert bad_app.status_code == 422
 
     exp_app = test_client.post(
         "/api/v1/agent/recommendations/rec-exp1/approve",
         json={"comment": "approve expired"},
-        headers={"X-Actor-Role": "operator"},
+        headers={"Authorization": f"Bearer {op_jwt}"},
     )
     assert exp_app.status_code == 422
 
@@ -376,3 +434,70 @@ def test_negative_infeasible_expired_unauthorized_and_review_workflow(
     assert len(test_client.get("/api/v1/agent/policies").json()) == 5
     assert len(test_client.get("/api/v1/agent/activity").json()) >= 1
     assert len(test_client.get(f"/api/v1/agent/decisions/{d1['id']}/tools").json()) >= 5
+
+
+def test_hard_checkout_sla_violation_blocks_validation(test_client: TestClient) -> None:
+    """A candidate with 649.83ms > 600ms checkout SLA must FAIL deterministic validation."""
+    from app.schemas.common import OptimizerWeights
+    from app.schemas.optimization import (
+        ObjectiveValuesOut,
+        OptimizationRunDetailOut,
+        OptimizationSolutionOut,
+    )
+
+    db = next(test_client.app.dependency_overrides[get_db]())
+    try:
+        ensure_default_policies(db)
+        policy = get_policy_for_scenario(db, "high_priority_burst")
+        sol = OptimizationSolutionOut(
+            solution_key="nsga2-sla-breach",
+            source_algorithm="nsga2",
+            is_selected=True,
+            is_pareto=True,
+            feasible=True,
+            objectives=ObjectiveValuesOut(
+                j_sla=0.1, j_intf=0.5, j_bal=0.01, j_cost=0.05, j_mig=10.0
+            ),
+            checkout_latency_ms=649.83,
+            sla_violation_rate=0.25,
+            total_replicas=28,
+            total_migrations=13,
+            interference_coverage_pct=0.0,
+            unmeasured_pairs_count=40,
+            node_allocations=[],
+            service_allocations=[],
+        )
+        opt_run = OptimizationRunDetailOut(
+            id="opt-slabreach",
+            scenario="high_priority_burst",
+            algorithm="compare_all",
+            data_source="actual_cluster",
+            data_provenance=DataProvenance.ACTUAL,
+            status="completed",
+            feasible=True,
+            seed=42,
+            population_size=24,
+            generations=16,
+            runtime_ms=100.0,
+            pareto_count=1,
+            weights_used=OptimizerWeights(
+                sla=0.35, interference=0.25, balance=0.15, cost=0.15, migration=0.1
+            ),
+            headroom_fraction=0.1,
+            selected_recommendation=sol,
+            pareto_solutions=[sol],
+            created_at=datetime.now(UTC),
+        )
+        passed, checks = validate_candidate_recommendation(
+            opt_run,
+            policy=policy,
+            confidence="moderate_evidence",
+            expected_provenance=DataProvenance.ACTUAL,
+            checkout_sla_ms=600.0,
+        )
+        assert passed is False
+        sla_chk = next(c for c in checks if c.check_name == "sla_violation_check")
+        assert sla_chk.passed is False
+        assert "649.8ms vs SLA 600ms" in sla_chk.detail
+    finally:
+        db.close()

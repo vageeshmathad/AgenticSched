@@ -16,6 +16,7 @@ def validate_candidate_recommendation(
     policy: AgentPolicyRecord,
     confidence: ConfidenceLevelLiteral,
     expected_provenance: DataProvenance,
+    checkout_sla_ms: float = 600.0,
 ) -> tuple[bool, list[ValidationCheckOut]]:
     """Verify hard feasibility, capacity, priority, freshness, and provenance guardrails."""
     checks: list[ValidationCheckOut] = []
@@ -136,13 +137,15 @@ def validate_candidate_recommendation(
             ),
         )
     )
+    checkout_sla_ok = rec.checkout_latency_ms <= checkout_sla_ms
     checks.append(
         ValidationCheckOut(
             check_name="sla_violation_check",
-            passed=(rec.sla_violation_rate <= 0.5),
+            passed=(rec.sla_violation_rate <= 0.5 and checkout_sla_ok),
             detail=(
-                f"Predicted checkout latency {rec.checkout_latency_ms:.1f}ms, "
-                f"SLA violation rate {rec.sla_violation_rate * 100:.1f}%."
+                f"Predicted checkout latency {rec.checkout_latency_ms:.1f}ms vs "
+                f"SLA {checkout_sla_ms:.0f}ms; chain SLA violation rate "
+                f"{rec.sla_violation_rate * 100:.1f}%."
             ),
         )
     )

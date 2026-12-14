@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.agent.policies import list_policies
@@ -13,6 +13,7 @@ from app.agent.supervisor import (
     review_recommendation,
     run_decision_cycle,
 )
+from app.core.auth import AuthenticatedActor, require_reviewer_actor
 from app.core.database import get_db
 from app.schemas.agent import (
     AgentActivityItemOut,
@@ -28,6 +29,8 @@ from app.schemas.agent import (
 from app.schemas.common import ModuleStatusResponse
 
 DbSession = Annotated[Session, Depends(get_db)]
+
+ReviewerActor = Annotated[AuthenticatedActor, Depends(require_reviewer_actor)]
 
 router = APIRouter(prefix="/agent", tags=["Agentic AI Supervisor"])
 
@@ -101,15 +104,14 @@ def approve_agent_recommendation(
     recommendation_id: str,
     payload: AgentReviewRequest,
     db: DbSession,
-    x_actor_role: Annotated[str, Header()] = "viewer",
-    x_actor_id: Annotated[str, Header()] = "anonymous",
+    actor: ReviewerActor,
 ) -> AgentRecommendationOut:
     return review_recommendation(
         db,
         recommendation_id=recommendation_id,
         action="approved",
-        reviewer_id=x_actor_id,
-        reviewer_role=x_actor_role,
+        reviewer_id=actor.actor_id,
+        reviewer_role=actor.role,
         payload=payload,
     )
 
@@ -119,15 +121,14 @@ def reject_agent_recommendation(
     recommendation_id: str,
     payload: AgentReviewRequest,
     db: DbSession,
-    x_actor_role: Annotated[str, Header()] = "viewer",
-    x_actor_id: Annotated[str, Header()] = "anonymous",
+    actor: ReviewerActor,
 ) -> AgentRecommendationOut:
     return review_recommendation(
         db,
         recommendation_id=recommendation_id,
         action="rejected",
-        reviewer_id=x_actor_id,
-        reviewer_role=x_actor_role,
+        reviewer_id=actor.actor_id,
+        reviewer_role=actor.role,
         payload=payload,
     )
 

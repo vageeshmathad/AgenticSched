@@ -145,14 +145,13 @@ export const apiClient = {
     recommendationId: string,
     action: 'approve' | 'reject',
     comment: string,
-    role: 'operator' | 'viewer' = 'operator',
+    bearerToken: string,
   ) =>
     requestJson<AgentRecommendationOut>(`/agent/recommendations/${recommendationId}/${action}`, {
       method: 'POST',
-      headers: {
-        'X-Actor-Role': role,
-        'X-Actor-Id': role === 'operator' ? 'lead-operator' : 'guest-viewer',
-      },
+      headers: bearerToken.trim()
+        ? { Authorization: `Bearer ${bearerToken.trim()}` }
+        : undefined,
       body: JSON.stringify({ comment: comment || null }),
     }),
 }

@@ -245,13 +245,13 @@ export function useReviewRecommendationMutation() {
       recommendationId,
       action,
       comment,
-      role,
+      bearerToken,
     }: {
       recommendationId: string
       action: 'approve' | 'reject'
       comment: string
-      role: 'operator' | 'viewer'
-    }) => apiClient.reviewAgentRecommendation(recommendationId, action, comment, role),
+      bearerToken: string
+    }) => apiClient.reviewAgentRecommendation(recommendationId, action, comment, bearerToken),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.agent })
     },

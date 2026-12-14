@@ -379,6 +379,7 @@ def run_decision_cycle(
         policy=policy,
         confidence=assess.confidence_level,
         expected_provenance=assess.data_provenance,
+        checkout_sla_ms=float(platform_cfg.checkout_sla_ms),
     )
     workflow_steps.append(
         WorkflowStepOut(
@@ -434,7 +435,12 @@ def run_decision_cycle(
 
     expected_delta: dict = {}
     if sel:
+        scale_delta_total = sum(abs(sa.replica_delta) for sa in sel.service_allocations)
+        reassigned = max(0, sel.total_migrations - ((scale_delta_total + 1) // 2))
         expected_delta = {
+            "replica_scale_delta": scale_delta_total,
+            "proposed_node_reassignments": reassigned,
+            "executed_k8s_migrations": 0,
             "service_changes": [
                 {
                     "service": sa.service,

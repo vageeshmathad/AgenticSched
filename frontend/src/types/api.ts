@@ -876,6 +876,9 @@ export interface AgentRecommendationOut {
   total_replicas: number | null
   total_migrations: number | null
   expected_delta: {
+    replica_scale_delta?: number
+    proposed_node_reassignments?: number
+    executed_k8s_migrations?: number
     service_changes?: Array<{
       service: string
       current_replicas: number

@@ -1,5 +1,6 @@
 """Application configuration management using Pydantic Settings."""
 
+import secrets
 from functools import lru_cache
 from typing import Literal
 
@@ -39,6 +40,9 @@ class Settings(BaseSettings):
     gemini_api_key: str = Field(default="", repr=False)
     anthropic_api_key: str = Field(default="", repr=False)
     ollama_host: str = ""
+    auth_secret_key: str = Field(
+        default_factory=lambda: secrets.token_urlsafe(32), repr=False
+    )
 
     @field_validator("api_prefix")
     @classmethod
