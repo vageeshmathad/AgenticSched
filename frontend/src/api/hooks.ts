@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/api/client'
 import type {
+  ForecastRunRequest,
   InterferenceExperimentStartRequest,
   PlatformSettingsPayload,
   TimeWindow,
@@ -18,6 +19,9 @@ export const queryKeys = {
   workloads: ['workloads'] as const,
   monitoring: (window: TimeWindow) => ['monitoring', window] as const,
   interference: (window: TimeWindow) => ['interference', window] as const,
+  forecasting: ['forecasting'] as const,
+  forecastSeries: (reqClass: string, model: string) =>
+    ['forecastSeries', reqClass, model] as const,
   module: (name: string) => ['module', name] as const,
 }
 
@@ -161,6 +165,34 @@ export function useStopInterferenceMutation(window: TimeWindow) {
     mutationFn: (expId: string) => apiClient.stopInterferenceExperiment(expId),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.interference(window) })
+    },
+  })
+}
+
+export function useForecastingOverviewQuery() {
+  return useQuery({
+    queryKey: queryKeys.forecasting,
+    queryFn: apiClient.getForecastingOverview,
+    refetchInterval: 15_000,
+  })
+}
+
+export function useForecastSeriesQuery(requestClass: string, modelName: string, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.forecastSeries(requestClass, modelName),
+    queryFn: () => apiClient.getForecastSeries(requestClass, modelName),
+    enabled,
+    retry: false,
+  })
+}
+
+export function useRunForecastingMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: ForecastRunRequest) => apiClient.runForecasting(payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.forecasting })
+      void qc.invalidateQueries({ queryKey: ['forecastSeries'] })
     },
   })
 }

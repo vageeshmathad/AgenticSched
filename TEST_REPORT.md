@@ -5,6 +5,19 @@
 
 ---
 
+## Phase 6 — Load Forecasting Engine Verification Results
+
+| Level | Check / Suite | Command | Result | Scope & Notes |
+|-------|---------------|---------|--------|---------------|
+| Level 2 (Static) | Python lint (`backend`, `services/ecommerce`, `workloads`) | `backend\.venv\Scripts\python.exe -m ruff check backend services\ecommerce workloads` | **Passed** (`All checks passed!`) | Clean across all Phase 6 forecasting pipeline, models, routers, and tests. |
+| Level 2 (Static) | Frontend TypeScript | `cd frontend; npm run typecheck` | **Passed** (`0` errors) | Verified Phase 6 types, API client, React Query hooks, and `ForecastingPage.tsx`. |
+| Level 3 (Unit) | Microservice unit tests | `..\..\backend\.venv\Scripts\python.exe -m pytest tests -v` (in `services\ecommerce`) | **4/4 Passed** (`1.24s`) | Handler, simulated payment, stressor, and atomic stock checks. |
+| Level 3 & 4 (Unit & Live Integration) | Full Backend + Live Kind + Prometheus + Forecasting Suite | `backend\.venv\Scripts\python.exe -m pytest backend -v` | **28/28 Passed** (`100.31s`) | Includes zero-MAPE & leakage-free chronological split tests, causal carry-forward & actual-monitoring forecast test (and GRU gate at `<120` pts), plus full 5-class flash-sale pipeline evaluation and live Kind/Prometheus/Locust/Interference regression checks. |
+| Level 3 & 4 (Frontend) | Frontend Vitest + Vite Production Build | `cd frontend; npm test; npm run build` | **22/22 Passed** (`9.85s`) + Build OK (`12.27s`) | Covers all 14 routes including `/forecasting` (`ForecastingPage.tsx`). |
+| Level 5 (Runtime) | Live Flash-Sale Evaluation & Headless Chrome Screenshots | `POST /api/v1/forecasting/run` (`flash_sale`, `150` pts, `seed=42`) + `http://127.0.0.1:5173/forecasting` | **Passed** (`5/5` classes completed) | `holt_winters` led 4 classes (`checkout` RMSE `0.4452`, MAE `0.3592`, MAPE `8.15%`); `moving_average` led `background` (`0.2062`). Captured and inspected `phase6-forecasting-top.png` and `phase6-forecasting-full.png`. |
+
+---
+
 ## Phase 5 — Interference Measurement Engine Verification Results
 
 | Level | Check / Suite | Command | Result | Scope & Notes |

@@ -26,21 +26,6 @@ def _pending_module(
     )
 
 
-@router.get("/forecasting/status", response_model=ModuleStatusResponse)
-def get_forecasting_status() -> ModuleStatusResponse:
-    return _pending_module(
-        module="forecasting",
-        title="Load Forecasting Engine",
-        target_phase=6,
-        message="Traffic arrival forecasting (Moving Average, Holt-Winters) activates in Phase 6.",
-        capabilities=[
-            "Per-request-class arrival rate prediction",
-            "Moving Average, Holt-Winters, and optional GRU/LSTM models",
-            "RMSE and MAPE forecast accuracy tracking",
-        ],
-    )
-
-
 @router.get("/optimization/status", response_model=ModuleStatusResponse)
 def get_optimization_status() -> ModuleStatusResponse:
     return _pending_module(

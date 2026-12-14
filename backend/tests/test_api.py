@@ -24,7 +24,7 @@ def test_system_status_and_phases(test_client: TestClient) -> None:
     resp = test_client.get("/api/v1/system/status")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["current_phase"] == 5
+    assert data["current_phase"] == 6
     assert data["database_connected"] is True
     assert data["provenance"] == "actual"
     assert len(data["phases"]) == 13
@@ -177,7 +177,6 @@ def test_settings_persistence_and_weight_validation(test_client: TestClient) -> 
 @pytest.mark.parametrize(
     ("endpoint", "expected_phase"),
     [
-        ("/api/v1/forecasting/status", 6),
         ("/api/v1/optimization/status", 7),
         ("/api/v1/agent/status", 8),
         ("/api/v1/scheduling/status", 9),

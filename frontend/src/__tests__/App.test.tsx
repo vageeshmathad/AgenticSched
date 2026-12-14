@@ -339,6 +339,86 @@ const mockResponses: Record<string, unknown> = {
     perf_resource_fits: [],
     limitations: ['Unmeasured pairs remain unavailable.'],
   },
+  '/api/v1/forecasting/overview': {
+    status: 'active',
+    data_provenance: 'synthetic',
+    actual_monitoring_points_available: 18,
+    freshness_age_sec: 4.2,
+    latest_runs: [
+      {
+        id: 'fc-demo1234',
+        request_class: 'checkout',
+        data_source: 'synthetic:flash_sale',
+        scenario: 'flash_sale',
+        data_provenance: 'synthetic',
+        horizon_steps: 12,
+        step_seconds: 30,
+        seed: 42,
+        total_points: 150,
+        train_points: 90,
+        val_points: 30,
+        test_points: 30,
+        missing_points_filled: 0,
+        best_model: 'holt_winters',
+        status: 'completed',
+        note: 'Controlled synthetic trace',
+        created_at: '2026-12-14T00:00:00Z',
+        evaluations: [
+          {
+            run_id: 'fc-demo1234',
+            request_class: 'checkout',
+            model_name: 'holt_winters',
+            status: 'evaluated',
+            rmse: 0.3124,
+            mae: 0.241,
+            mape_percent: 6.45,
+            mape_zero_skipped: 0,
+            params: { alpha: 0.4, beta: 0.1 },
+            reason: null,
+            evaluated_at: '2026-12-14T00:00:00Z',
+          },
+        ],
+      },
+    ],
+    evaluations: [],
+    history: [],
+    notes: [],
+  },
+  '/api/v1/forecasting/series/checkout': {
+    run: {
+      id: 'fc-demo1234',
+      request_class: 'checkout',
+      data_source: 'synthetic:flash_sale',
+      scenario: 'flash_sale',
+      data_provenance: 'synthetic',
+      horizon_steps: 12,
+      step_seconds: 30,
+      seed: 42,
+      total_points: 150,
+      train_points: 90,
+      val_points: 30,
+      test_points: 30,
+      missing_points_filled: 0,
+      best_model: 'holt_winters',
+      status: 'completed',
+      note: null,
+      created_at: '2026-12-14T00:00:00Z',
+      evaluations: [],
+    },
+    model_name: 'holt_winters',
+    evaluation: null,
+    points: [
+      {
+        step_index: 1,
+        timestamp: '2026-12-14T00:00:00Z',
+        split: 'test',
+        actual_rps: 4.1,
+        predicted_rps: 4.0,
+        lower_95: null,
+        upper_95: null,
+      },
+    ],
+  },
 }
 
 function renderAt(path: string) {
@@ -465,6 +545,18 @@ describe('AgenticSched Phase 1 Frontend', () => {
     })
     expect(screen.getAllByText('26.0%').length).toBe(2)
     expect(screen.getByText('Checkout Contention Sweep')).toBeInTheDocument()
+  })
+
+  it('renders Load Forecasting engine comparison and series chart', async () => {
+    renderAt('/forecasting')
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Load Forecasting Engine' }),
+      ).toBeInTheDocument()
+    })
+    expect(screen.getAllByText('holt_winters').length).toBe(2)
+    expect(screen.getByText('0.3124')).toBeInTheDocument()
+    expect(screen.getByText('6.45%')).toBeInTheDocument()
   })
 
   it.each(NAVIGATION_ITEMS.map((item) => [item.label, item.path]))(

@@ -1,5 +1,9 @@
 import type {
   ClusterOverviewResponse,
+  ForecastingOverviewResponse,
+  ForecastRunOut,
+  ForecastRunRequest,
+  ForecastSeriesOut,
   HealthResponse,
   InterferenceExperimentOut,
   InterferenceExperimentStartRequest,
@@ -104,4 +108,15 @@ export const apiClient = {
     requestJson<InterferenceExperimentOut>(`/interference/experiments/${expId}/stop`, {
       method: 'POST',
     }),
+  getForecastingOverview: () =>
+    requestJson<ForecastingOverviewResponse>('/forecasting/overview'),
+  runForecasting: (payload: ForecastRunRequest) =>
+    requestJson<ForecastRunOut[]>('/forecasting/run', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getForecastSeries: (requestClass: string, modelName?: string) =>
+    requestJson<ForecastSeriesOut>(
+      `/forecasting/series/${requestClass}${modelName ? `?model_name=${modelName}` : ''}`,
+    ),
 }

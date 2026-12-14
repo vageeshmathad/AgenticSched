@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ThemeProvider } from '@/components/ThemeProvider'
 import { AppShell } from '@/components/layout/AppShell'
 import { ClusterPage } from '@/pages/ClusterPage'
+import { ForecastingPage } from '@/pages/ForecastingPage'
 import { InterferencePage } from '@/pages/InterferencePage'
 import { MicroservicesPage } from '@/pages/MicroservicesPage'
 import { MonitoringPage } from '@/pages/MonitoringPage'
@@ -33,15 +34,7 @@ export function AppRoutes() {
         <Route path="/workloads" element={<WorkloadsPage />} />
         <Route path="/monitoring" element={<MonitoringPage />} />
         <Route path="/interference" element={<InterferencePage />} />
-        <Route
-          path="/forecasting"
-          element={
-            <PendingEnginePage
-              moduleKey="forecasting"
-              subtitle="Arrival rate forecasting using Moving Average, Holt-Winters, and optional neural models."
-            />
-          }
-        />
+        <Route path="/forecasting" element={<ForecastingPage />} />
         <Route
           path="/optimization"
           element={

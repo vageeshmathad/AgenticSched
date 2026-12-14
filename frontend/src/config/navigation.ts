@@ -74,7 +74,6 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     label: 'Load Forecasting',
     section: 'Telemetry & Intelligence',
     icon: TrendingUp,
-    phaseBadge: 'P6',
   },
   {
     path: '/optimization',

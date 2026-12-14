@@ -65,8 +65,8 @@ PHASE_CATALOG: list[PhaseStatusItem] = [
     PhaseStatusItem(
         phase=6,
         name="Load Forecasting Engine",
-        status="pending",
-        summary="Moving Average, Holt-Winters, and optional GRU/LSTM arrival forecasts.",
+        status="completed",
+        summary="Moving Average, Holt-Winters, and data-gated GRU/LSTM arrival forecasts.",
     ),
     PhaseStatusItem(
         phase=7,
@@ -175,7 +175,7 @@ def get_system_status(db: Session) -> SystemStatusResponse:
         app_name=settings.app_name,
         version=settings.app_version,
         environment=settings.app_env,
-        current_phase=5,
+        current_phase=6,
         uptime_seconds=get_uptime_seconds(),
         database_connected=db_ok,
         kubernetes_reachable=cluster.reachable,

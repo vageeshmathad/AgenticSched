@@ -548,3 +548,82 @@ export interface InterferenceOverviewResponse {
   perf_resource_fits: PerfResourceFitOut[]
   limitations: string[]
 }
+
+export type RequestClass = 'login' | 'browse' | 'cart' | 'checkout' | 'background'
+export type ForecastSource = 'auto' | 'actual_monitoring' | 'synthetic_trace'
+export type ForecastScenario = 'steady' | 'flash_sale' | 'gradual_drift' | 'high_checkout'
+export type ForecastModelName = 'moving_average' | 'holt_winters' | 'gru' | 'lstm'
+
+export interface ForecastRunRequest {
+  request_classes?: RequestClass[]
+  source: ForecastSource
+  scenario: ForecastScenario
+  horizon_steps: number
+  step_seconds: number
+  synthetic_points: number
+  seed: number
+  models: ForecastModelName[]
+}
+
+export interface ForecastEvaluationOut {
+  run_id: string
+  request_class: string
+  model_name: string
+  status: string
+  rmse: number | null
+  mae: number | null
+  mape_percent: number | null
+  mape_zero_skipped: number
+  params: Record<string, unknown>
+  reason: string | null
+  evaluated_at: string
+}
+
+export interface ForecastPointOut {
+  step_index: number
+  timestamp: string
+  split: string
+  actual_rps: number | null
+  predicted_rps: number | null
+  lower_95: number | null
+  upper_95: number | null
+}
+
+export interface ForecastRunOut {
+  id: string
+  request_class: string
+  data_source: string
+  scenario: string
+  data_provenance: DataProvenance
+  horizon_steps: number
+  step_seconds: number
+  seed: number
+  total_points: number
+  train_points: number
+  val_points: number
+  test_points: number
+  missing_points_filled: number
+  best_model: string | null
+  status: string
+  note: string | null
+  created_at: string
+  evaluations: ForecastEvaluationOut[]
+}
+
+export interface ForecastSeriesOut {
+  run: ForecastRunOut
+  model_name: string
+  evaluation: ForecastEvaluationOut | null
+  points: ForecastPointOut[]
+}
+
+export interface ForecastingOverviewResponse {
+  status: string
+  data_provenance: DataProvenance
+  actual_monitoring_points_available: number
+  freshness_age_sec: number | null
+  latest_runs: ForecastRunOut[]
+  evaluations: ForecastEvaluationOut[]
+  history: ForecastRunOut[]
+  notes: string[]
+}
