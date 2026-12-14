@@ -89,7 +89,7 @@ PHASE_CATALOG: list[PhaseStatusItem] = [
     PhaseStatusItem(
         phase=10,
         name="Kubernetes Closed-Loop Execution",
-        status="pending",
+        status="completed",
         summary="Affinity placement, scaling, migration, cooldown, and rollback.",
     ),
     PhaseStatusItem(
@@ -175,7 +175,7 @@ def get_system_status(db: Session) -> SystemStatusResponse:
         app_name=settings.app_name,
         version=settings.app_version,
         environment=settings.app_env,
-        current_phase=9,
+        current_phase=10,
         uptime_seconds=get_uptime_seconds(),
         database_connected=db_ok,
         kubernetes_reachable=cluster.reachable,

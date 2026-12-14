@@ -4,6 +4,10 @@ import type {
   AgentOverviewResponse,
   AgentRecommendationOut,
   ClusterOverviewResponse,
+  ExecutionOverviewResponse,
+  ExecutionPlanOut,
+  ExecutionRollbackOut,
+  ExecutionRunOut,
   ForecastingOverviewResponse,
   ForecastRunOut,
   ForecastRunRequest,
@@ -175,5 +179,64 @@ export const apiClient = {
     requestJson<SchedulingExperimentOut>('/scheduling/experiments/run', {
       method: 'POST',
       body: JSON.stringify(payload),
+    }),
+  getExecutionOverview: () => requestJson<ExecutionOverviewResponse>('/execution/overview'),
+  createExecutionPlan: (
+    payload: {
+      recommendation_id: string
+      target_namespace: string
+      target_deployment: string
+      proposed_replicas?: number | null
+    },
+    bearerToken: string,
+  ) =>
+    requestJson<ExecutionPlanOut>('/execution/plans', {
+      method: 'POST',
+      headers: bearerToken.trim()
+        ? { Authorization: `Bearer ${bearerToken.trim()}` }
+        : undefined,
+      body: JSON.stringify(payload),
+    }),
+  reviewExecutionPlan: (
+    planId: string,
+    action: 'approve' | 'reject',
+    comment: string,
+    bearerToken: string,
+  ) =>
+    requestJson<ExecutionPlanOut>(`/execution/plans/${planId}/${action}`, {
+      method: 'POST',
+      headers: bearerToken.trim()
+        ? { Authorization: `Bearer ${bearerToken.trim()}` }
+        : undefined,
+      body: JSON.stringify({ comment: comment || null }),
+    }),
+  executeApprovedPlan: (planId: string, bearerToken: string, idempotencyKey?: string) =>
+    requestJson<ExecutionRunOut>(`/execution/plans/${planId}/execute`, {
+      method: 'POST',
+      headers: bearerToken.trim()
+        ? { Authorization: `Bearer ${bearerToken.trim()}` }
+        : undefined,
+      body: JSON.stringify({ idempotency_key: idempotencyKey || null }),
+    }),
+  proposeRollback: (runId: string, reason: string, bearerToken: string) =>
+    requestJson<ExecutionRollbackOut>(`/execution/runs/${runId}/rollback`, {
+      method: 'POST',
+      headers: bearerToken.trim()
+        ? { Authorization: `Bearer ${bearerToken.trim()}` }
+        : undefined,
+      body: JSON.stringify({ reason }),
+    }),
+  decideRollback: (
+    rollbackId: string,
+    action: 'approve' | 'reject',
+    comment: string,
+    bearerToken: string,
+  ) =>
+    requestJson<ExecutionRollbackOut>(`/execution/rollbacks/${rollbackId}/${action}`, {
+      method: 'POST',
+      headers: bearerToken.trim()
+        ? { Authorization: `Bearer ${bearerToken.trim()}` }
+        : undefined,
+      body: JSON.stringify({ comment: comment || null }),
     }),
 }

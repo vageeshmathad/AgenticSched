@@ -30,6 +30,7 @@ export const queryKeys = {
   optimization: ['optimization'] as const,
   agent: ['agent'] as const,
   scheduling: ['scheduling'] as const,
+  execution: ['execution'] as const,
   module: (name: string) => ['module', name] as const,
 }
 
@@ -298,6 +299,113 @@ export function useRunSchedulingExperimentMutation() {
       apiClient.runSchedulingExperiment(payload),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.scheduling })
+    },
+  })
+}
+
+export function useExecutionOverviewQuery() {
+  return useQuery({
+    queryKey: queryKeys.execution,
+    queryFn: apiClient.getExecutionOverview,
+    refetchInterval: 10_000,
+  })
+}
+
+export function useCreateExecutionPlanMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      payload,
+      bearerToken,
+    }: {
+      payload: {
+        recommendation_id: string
+        target_namespace: string
+        target_deployment: string
+        proposed_replicas?: number | null
+      }
+      bearerToken: string
+    }) => apiClient.createExecutionPlan(payload, bearerToken),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.execution })
+    },
+  })
+}
+
+export function useReviewExecutionPlanMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      planId,
+      action,
+      comment,
+      bearerToken,
+    }: {
+      planId: string
+      action: 'approve' | 'reject'
+      comment: string
+      bearerToken: string
+    }) => apiClient.reviewExecutionPlan(planId, action, comment, bearerToken),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.execution })
+    },
+  })
+}
+
+export function useExecuteApprovedPlanMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      planId,
+      bearerToken,
+      idempotencyKey,
+    }: {
+      planId: string
+      bearerToken: string
+      idempotencyKey?: string
+    }) => apiClient.executeApprovedPlan(planId, bearerToken, idempotencyKey),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.execution })
+      void qc.invalidateQueries({ queryKey: queryKeys.cluster })
+    },
+  })
+}
+
+export function useProposeRollbackMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      runId,
+      reason,
+      bearerToken,
+    }: {
+      runId: string
+      reason: string
+      bearerToken: string
+    }) => apiClient.proposeRollback(runId, reason, bearerToken),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.execution })
+    },
+  })
+}
+
+export function useDecideRollbackMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      rollbackId,
+      action,
+      comment,
+      bearerToken,
+    }: {
+      rollbackId: string
+      action: 'approve' | 'reject'
+      comment: string
+      bearerToken: string
+    }) => apiClient.decideRollback(rollbackId, action, comment, bearerToken),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.execution })
+      void qc.invalidateQueries({ queryKey: queryKeys.cluster })
     },
   })
 }

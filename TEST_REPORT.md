@@ -5,6 +5,19 @@
 
 ---
 
+## Phase 10 — Controlled Kubernetes Execution Verification Results
+
+| Level | Check / Suite | Command | Result | Scope & Notes |
+|-------|---------------|---------|--------|---------------|
+| Level 2 (Static) | Python lint (`backend`) | `backend\.venv\Scripts\python.exe -m ruff check backend` | **Passed** (`All checks passed!`) | Clean across `execution/`, `models/execution.py`, `schemas/execution.py`, `routers/execution.py`, and `test_execution.py`. |
+| Level 2 (Static) | Frontend TypeScript | `cd frontend; npm run typecheck` | **Passed** (`0` errors) | Verified all Phase 10 types, API client, hooks, and `ExecutionControlPage.tsx`. |
+| Level 3 (Unit) | Microservice unit tests | `..\..\backend\.venv\Scripts\python.exe -m pytest tests -v` (in `services\ecommerce`) | **4/4 Passed** (`0.96s`) | Handler, simulated payment, stressor, and atomic stock checks. |
+| Level 3 & 4 (Unit, Security & Live Kind) | Full Backend + Live Kind + Phase 10 Suite | `backend\.venv\Scripts\python.exe -m pytest backend -v` | **46/46 Passed** (`147.35s`) | Includes RBAC/spoofing/unlisted/arbitrary-command negative tests (`401`/`403`/`422`), mocked K8s guardrail tests (unapproved/expired/tampered/failed-rollout/idempotency/rollback), live Kind `ecommerce/recommendation` scale `1->2` & rollback `2->1`, and all Phases 1–9 tests. |
+| Level 3 & 4 (Frontend) | Frontend Vitest + Vite Production Build | `cd frontend; npm test -- --run; npm run build` | **27/27 Passed** (`11.45s`) + Build OK (`12.39s`) | Covers all 15 routes including `/execution` (`ExecutionControlPage.tsx`). |
+| Level 5 (Runtime) | Live Kind Scale/Rollback & Browser Inspection | `run_p10_live.py` + `http://localhost:5173/execution` | **Passed** (`eplan-f9108d1c`, `erun-4c792180`, `erb-f033754b`) | Verified live Kind scale `1->2` (`2/2` ready, gen `8`), rollback `2->1` (`confirmed=True`), and inspected `phase10-execution-top.png` and `phase10-execution-full.png`. |
+
+---
+
 ## Phase 9 — Request-Level Scheduling Verification Results
 
 | Level | Check / Suite | Command | Result | Scope & Notes |

@@ -1157,3 +1157,141 @@ export interface SchedulingExperimentRunPayload {
   repeat_seeds: number
   execution_mode?: 'simulated_chain' | 'live_gateway'
 }
+
+export interface ExecutionPolicyConfig {
+  allowed_namespaces: string[]
+  allowed_deployments: string[]
+  min_replicas: number
+  max_replicas: number
+  max_replica_increase_per_op: number
+  max_replica_decrease_per_op: number
+  protected_min_checkout_replicas: number
+  max_concurrent_executions: number
+  execution_timeout_sec: number
+  rollout_timeout_sec: number
+  cooldown_sec: number
+  headroom_fraction: number
+  rollback_latency_threshold_ms: number
+  plan_ttl_sec: number
+}
+
+export interface ExecutionValidationOut {
+  check_name: string
+  passed: boolean
+  detail: string
+  checked_at: string
+}
+
+export interface ExecutionApprovalOut {
+  id: number
+  plan_id: string
+  plan_hash_at_decision: string
+  action: 'approved' | 'rejected'
+  actor_id: string
+  actor_role: string
+  comment: string | null
+  decided_at: string
+}
+
+export interface ExecutionPlanOut {
+  id: string
+  source_recommendation_id: string
+  source_optimization_run_id: string | null
+  target_namespace: string
+  target_deployment: string
+  operation: string
+  current_replicas: number
+  proposed_replicas: number
+  current_revision: string
+  resource_version: string | null
+  expected_resource_impact: Record<string, unknown>
+  reason: string
+  supporting_evidence: Record<string, unknown>
+  sla_implications: string
+  risk_classification: string
+  rollback_strategy: string
+  plan_hash: string
+  status: string
+  validation_passed: boolean
+  validations: ExecutionValidationOut[]
+  approvals: ExecutionApprovalOut[]
+  expires_at: string
+  created_at: string
+  updated_at: string
+}
+
+export interface ExecutionStepOut {
+  step_order: number
+  step_name: string
+  status: string
+  detail: string
+  recorded_at: string
+}
+
+export interface ExecutionRunOut {
+  id: string
+  plan_id: string
+  idempotency_key: string
+  actor_id: string
+  actor_role: string
+  status: string
+  pre_metrics: Record<string, unknown>
+  post_metrics: Record<string, unknown>
+  k8s_response: Record<string, unknown>
+  error_message: string | null
+  steps: ExecutionStepOut[]
+  started_at: string
+  completed_at: string | null
+}
+
+export interface ExecutionRollbackOut {
+  id: string
+  plan_id: string
+  run_id: string
+  target_namespace: string
+  target_deployment: string
+  previous_replicas: number
+  previous_revision: string
+  current_replicas: number
+  reason: string
+  status: string
+  proposed_by: string
+  approved_by: string | null
+  detail: string
+  created_at: string
+  executed_at: string | null
+}
+
+export interface ExecutionAuditOut {
+  id: number
+  plan_id: string | null
+  run_id: string | null
+  actor_id: string
+  actor_role: string
+  action: string
+  target: string
+  detail: string
+  outcome: string
+  created_at: string
+}
+
+export interface ExecutionReadinessOut {
+  kubernetes_reachable: boolean
+  controller_status: string
+  provenance: DataProvenance
+  pending_approvals: number
+  active_executions: number
+  succeeded_executions: number
+  failed_executions: number
+  rolled_back_executions: number
+  policy: ExecutionPolicyConfig
+  notes: string[]
+}
+
+export interface ExecutionOverviewResponse {
+  readiness: ExecutionReadinessOut
+  plans: ExecutionPlanOut[]
+  runs: ExecutionRunOut[]
+  rollbacks: ExecutionRollbackOut[]
+  audits: ExecutionAuditOut[]
+}

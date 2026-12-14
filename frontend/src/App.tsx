@@ -4,6 +4,7 @@ import { ThemeProvider } from '@/components/ThemeProvider'
 import { AppShell } from '@/components/layout/AppShell'
 import { AgenticAiPage } from '@/pages/AgenticAiPage'
 import { ClusterPage } from '@/pages/ClusterPage'
+import { ExecutionControlPage } from '@/pages/ExecutionControlPage'
 import { ForecastingPage } from '@/pages/ForecastingPage'
 import { InterferencePage } from '@/pages/InterferencePage'
 import { MicroservicesPage } from '@/pages/MicroservicesPage'
@@ -41,6 +42,7 @@ export function AppRoutes() {
         <Route path="/optimization" element={<OptimizationPage />} />
         <Route path="/agentic-ai" element={<AgenticAiPage />} />
         <Route path="/scheduling" element={<RequestSchedulingPage />} />
+        <Route path="/execution" element={<ExecutionControlPage />} />
         <Route
           path="/experiments"
           element={

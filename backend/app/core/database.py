@@ -26,6 +26,7 @@ def init_db(target_engine: Engine | None = None) -> None:
     """Create database tables if they do not exist."""
     from app.models import (  # noqa: F401
         agent,
+        execution,
         forecasting,
         interference,
         monitoring,

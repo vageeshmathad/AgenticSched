@@ -11,6 +11,7 @@ import {
   Layers,
   LayoutDashboard,
   ListOrdered,
+  Play,
   Server,
   Settings,
   TrendingUp,
@@ -92,6 +93,12 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     label: 'Request Scheduling',
     section: 'Scheduling & Control',
     icon: ListOrdered,
+  },
+  {
+    path: '/execution',
+    label: 'Execution Control',
+    section: 'Scheduling & Control',
+    icon: Play,
   },
   {
     path: '/experiments',

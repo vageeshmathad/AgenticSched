@@ -735,6 +735,39 @@ const mockResponses: Record<string, unknown> = {
     ],
     notes: [],
   },
+  '/api/v1/execution/overview': {
+    readiness: {
+      kubernetes_reachable: true,
+      controller_status: 'ready',
+      provenance: 'actual',
+      pending_approvals: 1,
+      active_executions: 0,
+      succeeded_executions: 1,
+      failed_executions: 0,
+      rolled_back_executions: 0,
+      policy: {
+        allowed_namespaces: ['ecommerce'],
+        allowed_deployments: ['recommendation', 'gateway'],
+        min_replicas: 1,
+        max_replicas: 5,
+        max_replica_increase_per_op: 2,
+        max_replica_decrease_per_op: 2,
+        protected_min_checkout_replicas: 1,
+        max_concurrent_executions: 1,
+        execution_timeout_sec: 30,
+        rollout_timeout_sec: 45,
+        cooldown_sec: 15,
+        headroom_fraction: 0.15,
+        rollback_latency_threshold_ms: 600,
+        plan_ttl_sec: 600,
+      },
+      notes: [],
+    },
+    plans: [],
+    runs: [],
+    rollbacks: [],
+    audits: [],
+  },
 }
 
 function renderAt(path: string) {
@@ -782,9 +815,9 @@ describe('AgenticSched Phase 1 Frontend', () => {
     )
   })
 
-  it('registers all 14 navigation sections in the sidebar', () => {
+  it('registers all 15 navigation sections in the sidebar', () => {
     renderAt('/')
-    expect(NAVIGATION_ITEMS).toHaveLength(14)
+    expect(NAVIGATION_ITEMS).toHaveLength(15)
     for (const item of NAVIGATION_ITEMS) {
       expect(screen.getAllByText(item.label).length).toBeGreaterThan(0)
     }
@@ -909,6 +942,17 @@ describe('AgenticSched Phase 1 Frontend', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('0.9412')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Run 5-Policy Benchmark/i })).toBeInTheDocument()
+  })
+
+  it('renders Execution Control Center overview and plan controls', async () => {
+    renderAt('/execution')
+    await waitFor(() => {
+      expect(screen.getByText('Controller ready')).toBeInTheDocument()
+    })
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Execution Control Center' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Create Execution Plan/i })).toBeInTheDocument()
   })
 
   it.each(NAVIGATION_ITEMS.map((item) => [item.label, item.path]))(
