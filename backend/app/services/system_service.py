@@ -71,8 +71,8 @@ PHASE_CATALOG: list[PhaseStatusItem] = [
     PhaseStatusItem(
         phase=7,
         name="Mathematical Optimization Engine",
-        status="pending",
-        summary="Greedy, OR-Tools MILP, and pymoo NSGA-II multi-objective placement.",
+        status="completed",
+        summary="Greedy, HiGHS MILP, and pymoo NSGA-II multi-objective placement.",
     ),
     PhaseStatusItem(
         phase=8,
@@ -175,7 +175,7 @@ def get_system_status(db: Session) -> SystemStatusResponse:
         app_name=settings.app_name,
         version=settings.app_version,
         environment=settings.app_env,
-        current_phase=6,
+        current_phase=7,
         uptime_seconds=get_uptime_seconds(),
         database_connected=db_ok,
         kubernetes_reachable=cluster.reachable,

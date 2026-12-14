@@ -24,7 +24,14 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expi
 
 def init_db(target_engine: Engine | None = None) -> None:
     """Create database tables if they do not exist."""
-    from app.models import forecasting, interference, monitoring, platform, workload  # noqa: F401
+    from app.models import (  # noqa: F401
+        forecasting,
+        interference,
+        monitoring,
+        optimization,
+        platform,
+        workload,
+    )
 
     Base.metadata.create_all(bind=target_engine or engine)
 

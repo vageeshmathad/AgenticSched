@@ -3,6 +3,7 @@ import { apiClient } from '@/api/client'
 import type {
   ForecastRunRequest,
   InterferenceExperimentStartRequest,
+  OptimizationRunRequest,
   PlatformSettingsPayload,
   TimeWindow,
   WorkloadStartRequest,
@@ -22,6 +23,7 @@ export const queryKeys = {
   forecasting: ['forecasting'] as const,
   forecastSeries: (reqClass: string, model: string) =>
     ['forecastSeries', reqClass, model] as const,
+  optimization: ['optimization'] as const,
   module: (name: string) => ['module', name] as const,
 }
 
@@ -193,6 +195,24 @@ export function useRunForecastingMutation() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.forecasting })
       void qc.invalidateQueries({ queryKey: ['forecastSeries'] })
+    },
+  })
+}
+
+export function useOptimizationOverviewQuery() {
+  return useQuery({
+    queryKey: queryKeys.optimization,
+    queryFn: apiClient.getOptimizationOverview,
+    refetchInterval: 20_000,
+  })
+}
+
+export function useRunOptimizationMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: OptimizationRunRequest) => apiClient.runOptimization(payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.optimization })
     },
   })
 }

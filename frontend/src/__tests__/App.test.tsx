@@ -419,6 +419,113 @@ const mockResponses: Record<string, unknown> = {
       },
     ],
   },
+  '/api/v1/optimization/overview': {
+    readiness: {
+      ready: true,
+      kubernetes_reachable: true,
+      prometheus_reachable: true,
+      worker_nodes_available: 3,
+      services_count: 14,
+      interference_measured_cells: 14,
+      interference_total_cells: 24,
+      forecast_classes_ready: 5,
+      perf_resource_suitable_count: 1,
+      pymoo_available: true,
+      scipy_milp_available: true,
+      ortools_available: false,
+      ortools_note: 'HiGHS MILP active',
+      data_provenance: 'actual',
+      warnings: [],
+    },
+    latest_run: {
+      id: 'opt-demo9999',
+      scenario: 'flash_sale',
+      algorithm: 'compare_all',
+      data_source: 'actual_cluster',
+      data_provenance: 'actual',
+      status: 'completed',
+      feasible: true,
+      seed: 42,
+      population_size: 32,
+      generations: 25,
+      runtime_ms: 412.5,
+      pareto_count: 1,
+      weights_used: { sla: 0.35, interference: 0.25, balance: 0.15, cost: 0.15, migration: 0.1 },
+      headroom_fraction: 0.1,
+      migration_budget: null,
+      demand_rps: { checkout: 12.0 },
+      selected_recommendation: {
+        solution_key: 'nsga2-p1',
+        source_algorithm: 'nsga2',
+        is_selected: true,
+        is_pareto: true,
+        feasible: true,
+        constraint_violations: [],
+        objectives: { j_sla: 0.082, j_intf: 0.145, j_bal: 0.012, j_cost: 0.095, j_mig: 3.0 },
+        weighted_compromise_score: 0.11,
+        checkout_latency_ms: 194.2,
+        sla_violation_rate: 0.0,
+        chain_latencies_ms: { checkout: 194.2 },
+        total_replicas: 18,
+        total_migrations: 2,
+        interference_coverage_pct: 58.3,
+        unmeasured_pairs_count: 10,
+        node_allocations: [],
+        service_allocations: [],
+        selection_rationale: 'Pareto compromise across SLA and interference.',
+      },
+      pareto_solutions: [
+        {
+          solution_key: 'nsga2-p1',
+          source_algorithm: 'nsga2',
+          is_selected: true,
+          is_pareto: true,
+          feasible: true,
+          constraint_violations: [],
+          objectives: { j_sla: 0.082, j_intf: 0.145, j_bal: 0.012, j_cost: 0.095, j_mig: 3.0 },
+          weighted_compromise_score: 0.11,
+          checkout_latency_ms: 194.2,
+          sla_violation_rate: 0.0,
+          chain_latencies_ms: { checkout: 194.2 },
+          total_replicas: 18,
+          total_migrations: 2,
+          interference_coverage_pct: 58.3,
+          unmeasured_pairs_count: 10,
+          node_allocations: [],
+          service_allocations: [],
+          selection_rationale: 'Pareto compromise across SLA and interference.',
+        },
+      ],
+      baseline_comparisons: [
+        {
+          algorithm: 'nsga2',
+          feasible_rate: 1.0,
+          runs_count: 1,
+          runtime_ms_mean: 350.0,
+          runtime_ms_std: 0.0,
+          j_sla_mean: 0.082,
+          j_sla_std: 0.0,
+          j_intf_mean: 0.145,
+          j_bal_mean: 0.012,
+          j_cost_mean: 0.095,
+          j_mig_mean: 3.0,
+          checkout_latency_ms_mean: 194.2,
+          sla_violation_rate_mean: 0.0,
+          total_replicas_mean: 18.0,
+          total_migrations_mean: 2.0,
+          notes: null,
+        },
+      ],
+      infeasibility_reasons: [],
+      warnings: [],
+      assumptions: [],
+      proposal_only: true,
+      created_at: '2026-12-14T00:00:00Z',
+    },
+    history: [],
+    nodes_preview: [],
+    meta: { proposal_only: true },
+  },
 }
 
 function renderAt(path: string) {
@@ -557,6 +664,18 @@ describe('AgenticSched Phase 1 Frontend', () => {
     expect(screen.getAllByText('holt_winters').length).toBe(2)
     expect(screen.getByText('0.3124')).toBeInTheDocument()
     expect(screen.getByText('6.45%')).toBeInTheDocument()
+  })
+
+  it('renders Mathematical Optimization Engine Pareto workspace and rationale', async () => {
+    renderAt('/optimization')
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Mathematical Optimization Engine' }),
+      ).toBeInTheDocument()
+    })
+    expect(screen.getByText('194.2 ms')).toBeInTheDocument()
+    expect(screen.getByText('Constraints Satisfied')).toBeInTheDocument()
+    expect(screen.getByText(/Pareto compromise across SLA and interference/i)).toBeInTheDocument()
   })
 
   it.each(NAVIGATION_ITEMS.map((item) => [item.label, item.path]))(

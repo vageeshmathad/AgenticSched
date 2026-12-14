@@ -26,24 +26,6 @@ def _pending_module(
     )
 
 
-@router.get("/optimization/status", response_model=ModuleStatusResponse)
-def get_optimization_status() -> ModuleStatusResponse:
-    return _pending_module(
-        module="optimization",
-        title="Mathematical Optimization Engine",
-        target_phase=7,
-        message=(
-            "Multi-objective placement solvers (Greedy, OR-Tools MILP, pymoo NSGA-II) "
-            "activate in Phase 7."
-        ),
-        capabilities=[
-            "5-term objective: SLA, Interference, Balance, Cost, Migration",
-            "Hard capacity, dependency, headroom, and chain latency constraints",
-            "Pareto-front generation and weight-based solution selection",
-        ],
-    )
-
-
 @router.get("/agent/status", response_model=ModuleStatusResponse)
 def get_agent_status() -> ModuleStatusResponse:
     return _pending_module(

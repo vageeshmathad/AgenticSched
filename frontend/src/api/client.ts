@@ -10,6 +10,9 @@ import type {
   InterferenceOverviewResponse,
   ModuleStatusResponse,
   MonitoringOverviewResponse,
+  OptimizationOverviewResponse,
+  OptimizationRunDetailOut,
+  OptimizationRunRequest,
   PlatformSettingsPayload,
   ReadinessResponse,
   ServiceChainBlueprint,
@@ -119,4 +122,13 @@ export const apiClient = {
     requestJson<ForecastSeriesOut>(
       `/forecasting/series/${requestClass}${modelName ? `?model_name=${modelName}` : ''}`,
     ),
+  getOptimizationOverview: () =>
+    requestJson<OptimizationOverviewResponse>('/optimization/overview'),
+  runOptimization: (payload: OptimizationRunRequest) =>
+    requestJson<OptimizationRunDetailOut>('/optimization/run', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getOptimizationRun: (runId: string) =>
+    requestJson<OptimizationRunDetailOut>(`/optimization/runs/${runId}`),
 }

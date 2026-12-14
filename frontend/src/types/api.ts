@@ -627,3 +627,164 @@ export interface ForecastingOverviewResponse {
   history: ForecastRunOut[]
   notes: string[]
 }
+
+export type OptAlgorithm = 'nsga2' | 'milp' | 'greedy' | 'compare_all'
+export type OptSource = 'auto' | 'actual_cluster' | 'synthetic_experiment'
+export type OptScenario =
+  | 'steady'
+  | 'flash_sale'
+  | 'noisy_neighbour'
+  | 'high_priority_burst'
+  | 'gradual_drift'
+
+export interface NodeCapacityInput {
+  name: string
+  role: string
+  ready: boolean
+  schedulable: boolean
+  cpu_capacity_cores: number
+  memory_capacity_mb: number
+  current_cpu_used_cores: number
+  current_memory_used_mb: number
+  provenance: DataProvenance
+}
+
+export interface OptimizationRunRequest {
+  scenario: OptScenario
+  source: OptSource
+  algorithm: OptAlgorithm
+  population_size: number
+  generations: number
+  seed: number
+  repeat_seeds: number
+  headroom_fraction: number
+  migration_budget: number | null
+  weights?: OptimizerWeights | null
+}
+
+export interface ObjectiveValuesOut {
+  j_sla: number
+  j_intf: number
+  j_bal: number
+  j_cost: number
+  j_mig: number
+}
+
+export interface NodeAllocationOut {
+  node: string
+  ready: boolean
+  schedulable: boolean
+  cpu_capacity_cores: number
+  memory_capacity_mb: number
+  cpu_allocated_cores: number
+  memory_allocated_mb: number
+  cpu_utilization_pct: number
+  memory_utilization_pct: number
+  remaining_cpu_cores: number
+  remaining_memory_mb: number
+  services: Record<string, number>
+}
+
+export interface ServiceAllocationOut {
+  service: string
+  current_replicas: number
+  recommended_replicas: number
+  replica_delta: number
+  predicted_rps: number
+  node_distribution: Record<string, number>
+  utilization_ratio: number
+  predicted_latency_ms: number
+}
+
+export interface OptimizationSolutionOut {
+  solution_key: string
+  source_algorithm: string
+  is_selected: boolean
+  is_pareto: boolean
+  feasible: boolean
+  constraint_violations: string[]
+  objectives: ObjectiveValuesOut
+  weighted_compromise_score: number | null
+  checkout_latency_ms: number
+  sla_violation_rate: number
+  chain_latencies_ms: Record<string, number>
+  total_replicas: number
+  total_migrations: number
+  interference_coverage_pct: number
+  unmeasured_pairs_count: number
+  node_allocations: NodeAllocationOut[]
+  service_allocations: ServiceAllocationOut[]
+  selection_rationale: string | null
+}
+
+export interface BaselineComparisonItem {
+  algorithm: string
+  feasible_rate: number
+  runs_count: number
+  runtime_ms_mean: number
+  runtime_ms_std: number
+  j_sla_mean: number
+  j_sla_std: number
+  j_intf_mean: number
+  j_bal_mean: number
+  j_cost_mean: number
+  j_mig_mean: number
+  checkout_latency_ms_mean: number
+  sla_violation_rate_mean: number
+  total_replicas_mean: number
+  total_migrations_mean: number
+  notes: string | null
+}
+
+export interface OptimizationReadinessOut {
+  ready: boolean
+  kubernetes_reachable: boolean
+  prometheus_reachable: boolean
+  worker_nodes_available: number
+  services_count: number
+  interference_measured_cells: number
+  interference_total_cells: number
+  forecast_classes_ready: number
+  perf_resource_suitable_count: number
+  pymoo_available: boolean
+  scipy_milp_available: boolean
+  ortools_available: boolean
+  ortools_note: string
+  data_provenance: DataProvenance
+  warnings: string[]
+}
+
+export interface OptimizationRunDetailOut {
+  id: string
+  scenario: string
+  algorithm: string
+  data_source: string
+  data_provenance: DataProvenance
+  status: string
+  feasible: boolean
+  seed: number
+  population_size: number
+  generations: number
+  runtime_ms: number
+  pareto_count: number
+  weights_used: OptimizerWeights
+  headroom_fraction: number
+  migration_budget: number | null
+  demand_rps: Record<string, number>
+  selected_recommendation: OptimizationSolutionOut | null
+  pareto_solutions: OptimizationSolutionOut[]
+  baseline_comparisons: BaselineComparisonItem[]
+  infeasibility_reasons: string[]
+  warnings: string[]
+  assumptions: string[]
+  proposal_only: boolean
+  created_at: string
+}
+
+export interface OptimizationOverviewResponse {
+  readiness: OptimizationReadinessOut
+  latest_run: OptimizationRunDetailOut | null
+  history: OptimizationRunDetailOut[]
+  nodes_preview: NodeCapacityInput[]
+  meta: Record<string, unknown>
+}

@@ -17,6 +17,7 @@ from app.api.routers import (
     interference,
     modules,
     monitoring,
+    optimization,
     services,
     settings,
     system,
@@ -119,6 +120,7 @@ def create_app() -> FastAPI:
     application.include_router(monitoring.router, prefix=prefix)
     application.include_router(interference.router, prefix=prefix)
     application.include_router(forecasting.router, prefix=prefix)
+    application.include_router(optimization.router, prefix=prefix)
     application.include_router(modules.router, prefix=prefix)
 
     return application

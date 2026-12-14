@@ -7,6 +7,7 @@ import { ForecastingPage } from '@/pages/ForecastingPage'
 import { InterferencePage } from '@/pages/InterferencePage'
 import { MicroservicesPage } from '@/pages/MicroservicesPage'
 import { MonitoringPage } from '@/pages/MonitoringPage'
+import { OptimizationPage } from '@/pages/OptimizationPage'
 import { OverviewPage } from '@/pages/OverviewPage'
 import { PendingEnginePage } from '@/pages/PendingEnginePage'
 import { ServiceChainsPage } from '@/pages/ServiceChainsPage'
@@ -35,15 +36,7 @@ export function AppRoutes() {
         <Route path="/monitoring" element={<MonitoringPage />} />
         <Route path="/interference" element={<InterferencePage />} />
         <Route path="/forecasting" element={<ForecastingPage />} />
-        <Route
-          path="/optimization"
-          element={
-            <PendingEnginePage
-              moduleKey="optimization"
-              subtitle="Multi-objective service placement (Greedy, OR-Tools MILP, pymoo NSGA-II)."
-            />
-          }
-        />
+        <Route path="/optimization" element={<OptimizationPage />} />
         <Route
           path="/agentic-ai"
           element={

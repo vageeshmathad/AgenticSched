@@ -80,7 +80,6 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     label: 'Optimization Engine',
     section: 'Scheduling & Control',
     icon: Cpu,
-    phaseBadge: 'P7',
   },
   {
     path: '/agentic-ai',
