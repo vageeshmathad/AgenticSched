@@ -19,6 +19,7 @@ from app.api.routers import (
     modules,
     monitoring,
     optimization,
+    scheduling,
     services,
     settings,
     system,
@@ -123,6 +124,7 @@ def create_app() -> FastAPI:
     application.include_router(forecasting.router, prefix=prefix)
     application.include_router(optimization.router, prefix=prefix)
     application.include_router(agent.router, prefix=prefix)
+    application.include_router(scheduling.router, prefix=prefix)
     application.include_router(modules.router, prefix=prefix)
 
     return application

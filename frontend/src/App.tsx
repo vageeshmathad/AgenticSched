@@ -11,6 +11,7 @@ import { MonitoringPage } from '@/pages/MonitoringPage'
 import { OptimizationPage } from '@/pages/OptimizationPage'
 import { OverviewPage } from '@/pages/OverviewPage'
 import { PendingEnginePage } from '@/pages/PendingEnginePage'
+import { RequestSchedulingPage } from '@/pages/RequestSchedulingPage'
 import { ServiceChainsPage } from '@/pages/ServiceChainsPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { WorkloadsPage } from '@/pages/WorkloadsPage'
@@ -39,15 +40,7 @@ export function AppRoutes() {
         <Route path="/forecasting" element={<ForecastingPage />} />
         <Route path="/optimization" element={<OptimizationPage />} />
         <Route path="/agentic-ai" element={<AgenticAiPage />} />
-        <Route
-          path="/scheduling"
-          element={
-            <PendingEnginePage
-              moduleKey="scheduling"
-              subtitle="Request-level priority queues, checkout protection, and background deferral."
-            />
-          }
-        />
+        <Route path="/scheduling" element={<RequestSchedulingPage />} />
         <Route
           path="/experiments"
           element={

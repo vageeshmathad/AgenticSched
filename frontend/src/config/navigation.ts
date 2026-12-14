@@ -92,7 +92,6 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     label: 'Request Scheduling',
     section: 'Scheduling & Control',
     icon: ListOrdered,
-    phaseBadge: 'P9',
   },
   {
     path: '/experiments',

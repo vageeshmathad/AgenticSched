@@ -626,6 +626,115 @@ const mockResponses: Record<string, unknown> = {
     policies: [],
     activity_timeline: [],
   },
+  '/api/v1/scheduling/overview': {
+    status: 'active',
+    active_policy: {
+      active_policy: 'adaptive_priority',
+      max_queue_capacity: 64,
+      overload_threshold_ratio: 0.75,
+      max_wait_ms: 1200,
+      max_retries: 2,
+      starvation_threshold_ms: 900,
+      aging_boost_per_sec: 25,
+      protect_checkout: true,
+      background_defer_on_overload: true,
+      wfq_weights: { checkout: 10, cart: 6, login: 5, search: 4, browse: 4, background: 1 },
+    },
+    queue: {
+      queue_backend: 'rlock_memory',
+      redis_connected: false,
+      total_depth: 0,
+      max_capacity: 64,
+      overload_active: false,
+      per_class_depth: {},
+      queued_items: [],
+    },
+    provenance: 'simulated',
+    total_requests_processed: 4,
+    mean_queue_wait_ms: 6.2,
+    p95_latency_ms: 42.5,
+    admission_rejection_rate: 0.0,
+    checkout_sla_compliance_rate: 1.0,
+    per_class_metrics: [
+      {
+        request_class: 'checkout',
+        priority: 100,
+        submitted: 2,
+        completed: 2,
+        rejected: 0,
+        deferred: 0,
+        expired: 0,
+        throughput_rps: 25.0,
+        mean_wait_ms: 3.1,
+        mean_latency_ms: 41.0,
+        p95_latency_ms: 42.5,
+        failure_rate: 0.0,
+      },
+    ],
+    recent_requests: [
+      {
+        id: 'req-demo1',
+        idempotency_key: null,
+        route_path: '/api/v1/checkout',
+        request_class: 'checkout',
+        chain_id: 'checkout',
+        policy_used: 'adaptive_priority',
+        priority: 100,
+        spoofing_detected: false,
+        queue_name: 'q-critical',
+        retry_count: 0,
+        estimated_cpu_cost: 0.08,
+        status: 'completed',
+        rejection_reason: null,
+        queue_wait_ms: 3.1,
+        service_exec_ms: 39.4,
+        end_to_end_ms: 42.5,
+        target_sla_ms: 600,
+        sla_met: true,
+        provenance: 'simulated',
+        trace: [
+          {
+            stage: 'parallel_settlement',
+            service: 'payment',
+            parallel_group: 'checkout-settlement',
+            duration_ms: 12.0,
+            status: 'ok',
+          },
+        ],
+        arrived_at: '2026-12-14T00:00:00Z',
+        deadline_at: '2026-12-14T00:00:01Z',
+        completed_at: '2026-12-14T00:00:00Z',
+        duplicate_reused: false,
+      },
+    ],
+    recent_decisions: [],
+    experiments: [],
+    latest_comparison: [
+      {
+        experiment_id: 'exp-sched-1',
+        scenario: 'flash_sale',
+        policy: 'adaptive_priority',
+        mean_latency_ms: 48.2,
+        p95_latency_ms: 91.4,
+        p99_latency_ms: 112.0,
+        mean_queue_wait_ms: 9.5,
+        throughput_rps: 18.4,
+        failure_rate: 0.0,
+        timeout_rate: 0.0,
+        admission_rejection_rate: 0.02,
+        checkout_success_rate: 0.985,
+        checkout_sla_violation_rate: 0.015,
+        priority_satisfaction: 0.99,
+        background_completion_rate: 0.85,
+        starvation_incidents: 0,
+        jains_fairness_index: 0.9412,
+        scheduling_overhead_ms: 0.042,
+        per_class: {},
+        std_summary: {},
+      },
+    ],
+    notes: [],
+  },
 }
 
 function renderAt(path: string) {
@@ -788,6 +897,18 @@ describe('AgenticSched Phase 1 Frontend', () => {
     expect(screen.getByText('Deterministic Fallback Active')).toBeInTheDocument()
     expect(screen.getByText('get_cluster_status')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Approve Proposal/i })).toBeInTheDocument()
+  })
+
+  it('renders Request Scheduling Engine queue, trace, and fairness benchmark', async () => {
+    renderAt('/scheduling')
+    await waitFor(() => {
+      expect(screen.getByText('0 / 64')).toBeInTheDocument()
+    })
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Request-Level Scheduling Engine' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('0.9412')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Run 5-Policy Benchmark/i })).toBeInTheDocument()
   })
 
   it.each(NAVIGATION_ITEMS.map((item) => [item.label, item.path]))(

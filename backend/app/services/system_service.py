@@ -83,7 +83,7 @@ PHASE_CATALOG: list[PhaseStatusItem] = [
     PhaseStatusItem(
         phase=9,
         name="Request-Level Scheduling",
-        status="pending",
+        status="completed",
         summary="Priority queues, deadline/slack routing, admission control, deferral.",
     ),
     PhaseStatusItem(
@@ -175,7 +175,7 @@ def get_system_status(db: Session) -> SystemStatusResponse:
         app_name=settings.app_name,
         version=settings.app_version,
         environment=settings.app_env,
-        current_phase=8,
+        current_phase=9,
         uptime_seconds=get_uptime_seconds(),
         database_connected=db_ok,
         kubernetes_reachable=cluster.reachable,

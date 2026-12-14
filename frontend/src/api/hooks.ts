@@ -6,6 +6,9 @@ import type {
   InterferenceExperimentStartRequest,
   OptimizationRunRequest,
   PlatformSettingsPayload,
+  SchedulingExperimentRunPayload,
+  SchedulingPolicyConfig,
+  SchedulingRequestSubmitPayload,
   TimeWindow,
   WorkloadStartRequest,
 } from '@/types/api'
@@ -26,6 +29,7 @@ export const queryKeys = {
     ['forecastSeries', reqClass, model] as const,
   optimization: ['optimization'] as const,
   agent: ['agent'] as const,
+  scheduling: ['scheduling'] as const,
   module: (name: string) => ['module', name] as const,
 }
 
@@ -254,6 +258,46 @@ export function useReviewRecommendationMutation() {
     }) => apiClient.reviewAgentRecommendation(recommendationId, action, comment, bearerToken),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.agent })
+    },
+  })
+}
+
+export function useSchedulingOverviewQuery() {
+  return useQuery({
+    queryKey: queryKeys.scheduling,
+    queryFn: apiClient.getSchedulingOverview,
+    refetchInterval: 10_000,
+  })
+}
+
+export function useUpdateSchedulingPolicyMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: SchedulingPolicyConfig) => apiClient.updateSchedulingPolicy(payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.scheduling })
+    },
+  })
+}
+
+export function useSubmitScheduledRequestMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: SchedulingRequestSubmitPayload) =>
+      apiClient.submitScheduledRequest(payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.scheduling })
+    },
+  })
+}
+
+export function useRunSchedulingExperimentMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: SchedulingExperimentRunPayload) =>
+      apiClient.runSchedulingExperiment(payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.scheduling })
     },
   })
 }

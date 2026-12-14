@@ -1,7 +1,20 @@
 # Test & Verification Report
 
 **Project:** Agentic AI-Driven Adaptive Service Chain Scheduling for Multi-User E-Commerce Workloads  
-**Last Updated:** 2026-12-14
+**Last Updated:** 2026-12-15
+
+---
+
+## Phase 9 — Request-Level Scheduling Verification Results
+
+| Level | Check / Suite | Command | Result | Scope & Notes |
+|-------|---------------|---------|--------|---------------|
+| Level 2 (Static) | Python lint (`backend`) | `backend\.venv\Scripts\python.exe -m ruff check backend` | **Passed** (`All checks passed!`) | Clean across `scheduling/`, `models/scheduling.py`, `schemas/scheduling.py`, `routers/scheduling.py`, and `test_scheduling.py`. |
+| Level 2 (Static) | Frontend TypeScript | `cd frontend; npm run typecheck` | **Passed** (`0` errors) | Verified all Phase 9 types, API client, hooks, and `RequestSchedulingPage.tsx`. |
+| Level 3 (Unit) | Microservice unit tests | `..\..\backend\.venv\Scripts\python.exe -m pytest tests -v` (in `services\ecommerce`) | **4/4 Passed** (`1.06s`) | Handler, simulated payment, stressor, and atomic stock checks. |
+| Level 3 & 4 (Unit, Guardrail & Live Integration) | Full Backend + Live Kind + Phase 9 Suite | `backend\.venv\Scripts\python.exe -m pytest backend -v` | **41/41 Passed** (`140.25s`) | Includes 9 new Phase 9 tests (anti-spoofing, 5 policies, expired request drop, capacity/overload/retry caps, `ThreadPoolExecutor` concurrency & idempotency, parallel `payment \|\| shipping` DAG, Jain's fairness, and API end-to-end) plus all Phases 1–8 regression & live Kind tests. |
+| Level 3 & 4 (Frontend) | Frontend Vitest + Vite Production Build | `cd frontend; npm test -- --run; npm run build` | **25/25 Passed** (`10.52s`) + Build OK (`13.87s`) | Covers all 14 routes including `/scheduling` (`RequestSchedulingPage.tsx`). |
+| Level 5 (Runtime) | Live Kind Gateway, 5-Scenario Benchmark & Browser Inspection | `run_p9_bench.py` + `http://localhost:5173/scheduling` | **Passed** (`LIVE_CHK 1658.38ms`, `8 spans`, `LIVE_SPOOF blocked`, `5` scenarios x `5` policies) | Verified live 8-hop checkout & spoofed browse guardrails against Kind Gateway and inspected `phase9-scheduling-top.png` and `phase9-scheduling-full.png`. |
 
 ---
 

@@ -19,6 +19,12 @@ import type {
   OptimizationRunRequest,
   PlatformSettingsPayload,
   ReadinessResponse,
+  SchedulingExperimentOut,
+  SchedulingExperimentRunPayload,
+  SchedulingOverviewResponse,
+  SchedulingPolicyConfig,
+  SchedulingRequestOut,
+  SchedulingRequestSubmitPayload,
   ServiceChainBlueprint,
   ServiceRegistryResponse,
   SystemStatusResponse,
@@ -153,5 +159,21 @@ export const apiClient = {
         ? { Authorization: `Bearer ${bearerToken.trim()}` }
         : undefined,
       body: JSON.stringify({ comment: comment || null }),
+    }),
+  getSchedulingOverview: () => requestJson<SchedulingOverviewResponse>('/scheduling/overview'),
+  updateSchedulingPolicy: (payload: SchedulingPolicyConfig) =>
+    requestJson<SchedulingPolicyConfig>('/scheduling/policies', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  submitScheduledRequest: (payload: SchedulingRequestSubmitPayload) =>
+    requestJson<SchedulingRequestOut>('/scheduling/requests/submit', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  runSchedulingExperiment: (payload: SchedulingExperimentRunPayload) =>
+    requestJson<SchedulingExperimentOut>('/scheduling/experiments/run', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     }),
 }

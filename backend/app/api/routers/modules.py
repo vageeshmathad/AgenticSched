@@ -26,24 +26,6 @@ def _pending_module(
     )
 
 
-@router.get("/scheduling/status", response_model=ModuleStatusResponse)
-def get_scheduling_status() -> ModuleStatusResponse:
-    return _pending_module(
-        module="scheduling",
-        title="Request-Level Scheduling",
-        target_phase=9,
-        message=(
-            "Priority queues, deadline/slack scheduling, and checkout protection "
-            "activate in Phase 9."
-        ),
-        capabilities=[
-            "6 request classes with Checkout highest priority",
-            "Admission control and bounded background job deferral",
-            "Overload protection and queue telemetry",
-        ],
-    )
-
-
 @router.get("/experiments/status", response_model=ModuleStatusResponse)
 def get_experiments_status() -> ModuleStatusResponse:
     return _pending_module(

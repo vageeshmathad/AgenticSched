@@ -978,3 +978,182 @@ export interface AgentDecisionRunRequest {
   seed: number
   idempotency_key?: string | null
 }
+
+export type SchedulingPolicyLiteral =
+  | 'fifo'
+  | 'strict_priority'
+  | 'weighted_fair_queuing'
+  | 'earliest_deadline_first'
+  | 'adaptive_priority'
+
+export type RequestClassLiteral =
+  | 'checkout'
+  | 'cart'
+  | 'login'
+  | 'search'
+  | 'browse'
+  | 'background'
+
+export interface SchedulingPolicyConfig {
+  active_policy: SchedulingPolicyLiteral
+  max_queue_capacity: number
+  overload_threshold_ratio: number
+  max_wait_ms: number
+  max_retries: number
+  starvation_threshold_ms: number
+  aging_boost_per_sec: number
+  protect_checkout: boolean
+  background_defer_on_overload: boolean
+  wfq_weights: Record<string, number>
+}
+
+export interface TraceSpanOut {
+  stage: string
+  service: string
+  parallel_group: string | null
+  duration_ms: number
+  status: string
+}
+
+export interface SchedulingRequestOut {
+  id: string
+  idempotency_key: string | null
+  route_path: string
+  request_class: RequestClassLiteral
+  chain_id: string
+  policy_used: SchedulingPolicyLiteral
+  priority: number
+  spoofing_detected: boolean
+  queue_name: string
+  retry_count: number
+  estimated_cpu_cost: number
+  status: string
+  rejection_reason: string | null
+  queue_wait_ms: number
+  service_exec_ms: floatNumberOrNumber
+  end_to_end_ms: number
+  target_sla_ms: number
+  sla_met: boolean
+  provenance: DataProvenance
+  trace: TraceSpanOut[]
+  arrived_at: string
+  deadline_at: string
+  completed_at: string | null
+  duplicate_reused: boolean
+}
+
+type floatNumberOrNumber = number
+
+export interface SchedulingDecisionOut {
+  id: number
+  request_id: string
+  request_class: string
+  policy: string
+  decision: string
+  score: number
+  queue_depth_at_decision: number
+  reason: string
+  decided_at: string
+}
+
+export interface QueueOverviewOut {
+  queue_backend: string
+  redis_connected: boolean
+  total_depth: number
+  max_capacity: number
+  overload_active: boolean
+  per_class_depth: Record<string, number>
+  queued_items: Array<Record<string, unknown>>
+}
+
+export interface RequestClassMetricOut {
+  request_class: string
+  priority: number
+  submitted: intOrNumber
+  completed: number
+  rejected: number
+  deferred: number
+  expired: number
+  throughput_rps: number
+  mean_wait_ms: number
+  mean_latency_ms: number
+  p95_latency_ms: number
+  failure_rate: number
+}
+
+type intOrNumber = number
+
+export interface SchedulingMetricOut {
+  experiment_id: string
+  scenario: string
+  policy: string
+  mean_latency_ms: number
+  p95_latency_ms: number
+  p99_latency_ms: number
+  mean_queue_wait_ms: number
+  throughput_rps: number
+  failure_rate: number
+  timeout_rate: number
+  admission_rejection_rate: number
+  checkout_success_rate: number
+  checkout_sla_violation_rate: number
+  priority_satisfaction: number
+  background_completion_rate: number
+  starvation_incidents: number
+  jains_fairness_index: number
+  scheduling_overhead_ms: number
+  per_class: Record<string, Record<string, number>>
+  std_summary: Record<string, number>
+}
+
+export interface SchedulingExperimentOut {
+  id: string
+  scenario: string
+  policy: string
+  seed: number
+  repeat_seeds: number
+  request_count: number
+  concurrency: number
+  provenance: DataProvenance
+  status: string
+  created_at: string
+  metrics: SchedulingMetricOut[]
+}
+
+export interface SchedulingOverviewResponse {
+  status: string
+  active_policy: SchedulingPolicyConfig
+  queue: QueueOverviewOut
+  provenance: DataProvenance
+  total_requests_processed: number
+  mean_queue_wait_ms: number
+  p95_latency_ms: number
+  admission_rejection_rate: number
+  checkout_sla_compliance_rate: number
+  per_class_metrics: RequestClassMetricOut[]
+  recent_requests: SchedulingRequestOut[]
+  recent_decisions: SchedulingDecisionOut[]
+  experiments: SchedulingExperimentOut[]
+  latest_comparison: SchedulingMetricOut[]
+  notes: string[]
+}
+
+export interface SchedulingRequestSubmitPayload {
+  route_path: string
+  idempotency_key?: string | null
+  deadline_ms?: number | null
+  retry_count?: number
+  claimed_priority?: number | null
+  claimed_class?: string | null
+  execution_mode?: 'simulated_chain' | 'live_gateway'
+}
+
+export interface SchedulingExperimentRunPayload {
+  scenario: OptScenario
+  policies?: SchedulingPolicyLiteral[]
+  request_count: number
+  concurrency: number
+  seed: number
+  repeat_seeds: number
+  execution_mode?: 'simulated_chain' | 'live_gateway'
+}
