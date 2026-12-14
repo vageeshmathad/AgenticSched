@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 from app.models.orchestration import OrchestrationCycleRecord
 from app.schemas.orchestration import OrchestrationPolicyConfigOut
 
+STALE_CYCLE_LEASE_SEC = 120
+
 
 @dataclass(slots=True)
 class StabilityCheckResult:
@@ -24,15 +26,36 @@ def _ensure_utc(dt: datetime) -> datetime:
     return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
 
 
+def touch_cycle_heartbeat(
+    db: Session,
+    cycle: OrchestrationCycleRecord,
+    *,
+    lease_sec: int = STALE_CYCLE_LEASE_SEC,
+) -> None:
+    """Refresh persisted heartbeat and lease expiration for an active cycle."""
+    now = datetime.now(UTC)
+    cycle.last_heartbeat_at = now
+    cycle.lease_expires_at = now + timedelta(seconds=lease_sec)
+    db.commit()
+
+
 def recover_interrupted_cycles(db: Session, *, exclude_cycle_id: str | None = None) -> int:
-    """Mark left-over 'running' cycles as 'interrupted' without auto-replaying execution."""
+    """Mark ONLY stale 'running' cycles (expired lease) as 'interrupted' without replaying."""
     stmt = select(OrchestrationCycleRecord).where(OrchestrationCycleRecord.status == "running")
     if exclude_cycle_id:
         stmt = stmt.where(OrchestrationCycleRecord.id != exclude_cycle_id)
-    stale = db.scalars(stmt).all()
-    if not stale:
+    running_rows = db.scalars(stmt).all()
+    if not running_rows:
         return 0
     now = datetime.now(UTC)
+    stale: list[OrchestrationCycleRecord] = []
+    for row in running_rows:
+        lease_exp = _ensure_utc(row.lease_expires_at) if row.lease_expires_at else None
+        if lease_exp is not None and lease_exp > now:
+            continue
+        stale.append(row)
+    if not stale:
+        return 0
     for row in stale:
         stages = json.loads(row.stages_json or "[]")
         stages.append(
@@ -42,8 +65,8 @@ def recover_interrupted_cycles(db: Session, *, exclude_cycle_id: str | None = No
                 "status": "interrupted",
                 "evidence_ref": row.execution_plan_id or row.recommendation_id,
                 "detail": (
-                    "Recovered after process interruption; completed stages preserved; "
-                    "no execution actions auto-replayed."
+                    "Recovered after lease expiration; completed stages and execution_plan_id "
+                    "preserved; no execution actions auto-replayed."
                 ),
                 "timestamp": now.isoformat(),
             }

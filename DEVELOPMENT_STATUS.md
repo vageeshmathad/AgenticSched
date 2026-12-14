@@ -1,7 +1,7 @@
 # Development Status
 
 **Project:** Agentic AI-Driven Adaptive Service Chain Scheduling for Multi-User E-Commerce Workloads  
-**Current Phase:** Phase 11 — Autonomous Adaptive Scheduling Orchestration (Completed, Verified, Ready for Review)  
+**Current Phase:** Phase 11.2 — Final Reliability & Experimental Integrity Audit (Completed, Verified, Ready for Review)  
 **Last Updated:** 2026-12-15
 
 ---
@@ -26,14 +26,14 @@
 
 ---
 
-## Completed in Phase 11
+## Completed in Phase 11 (incl. 11.1 & 11.2 Audits)
 
 - **15-Stage Closed-Loop Orchestrator (`backend/app/orchestration/`):**
   - Integrates Phase 4 Monitoring, Phase 5 Interference, Phase 6 Forecasting, Phase 7 Optimization, Phase 8 Agentic AI, Phase 9 Request Scheduling, and Phase 10 Human-Approved Execution across 15 persisted stages.
-  - Defaults to `observe_only`; enforces cooldowns, steady-state hysteresis, hourly action budgets, crash recovery (`recover_interrupted_cycles`), and >20% workload confounder detection.
-  - Implements 4-strategy x 5-scenario seeded statistical evaluation (`default_k8s`, `fixed_priority`, `optimization_no_agent`, `full_adaptive_orchestration`) and CSV export.
+  - Defaults to `observe_only`; enforces cooldowns, steady-state hysteresis, hourly action budgets, lease-based active-cycle liveness (`STALE_CYCLE_LEASE_SEC = 120`, `touch_cycle_heartbeat`), stale-only `recover_interrupted_cycles`, and >20% workload confounder detection.
+  - Implements 4-strategy x 5-scenario contention-driven statistical evaluation (`default_k8s`, `fixed_priority`, `optimization_no_agent`, `full_adaptive_orchestration`) with full request accounting (`submitted`, `completed`, `dropped`, `expired`, `failed`), oscillation/rollback simulation, `Action Churn Proxy`, and CSV export.
 - **Adaptive Orchestration & Evaluation Workspace ([OrchestrationPage.tsx](file:///c:/Users/vagee/OneDrive/Desktop/CC%20project/frontend/src/pages/OrchestrationPage.tsx)):**
-  - Wired at `/experiments` and `/evaluation` displaying control mode, 15-stage timeline, Recharts 4-strategy comparison, CSV export, and cycle history.
+  - Wired at `/experiments` and `/evaluation` displaying control mode, 15-stage timeline, Recharts 4-strategy comparison, completion/drop/expiry breakdown, `Action Churn Proxy`, CSV export, and cycle history.
 
 ---
 

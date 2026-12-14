@@ -1,36 +1,38 @@
-# Phase 11 — Experimental Validation Results (Phase 11.1 Corrected)
+# Phase 11 — 4-Strategy x 5-Scenario Experiment Results (Phase 11.2 Contention-Driven & Full Accounting)
 
-## 1. Corrected Experimental Methodology (`provenance="synthetic"`)
-- **Identical Workload Traces:** For each `(scenario, seed)`, `generate_workload_trace` produces a single immutable `WorkloadTraceItem` sequence (identical arrival timestamps, request classes, priorities, SLA deadlines, and `base_service_ms` samples) shared by all 4 strategies (`default_k8s`, `fixed_priority`, `optimization_no_agent`, `full_adaptive_orchestration`).
-- **Separated Arrival Rate & Capacity:** `arrival_rps = concurrency * 3.5` is independent of initial worker pool size (`initial_workers = 4`, `max_workers = 6`).
-- **Event-Derived Metrics:** `resource_efficiency_score` (`busy_ms / total_available_ms`), `interference_score` (`mean(actual_exec / base_exec - 1)`), `scaling_actions_count`, `execution_overhead_ms`, `stability_score` (`1 / (1 + rollbacks + 0.05 * scaling)`), and `rollback_count` are derived from simulation events.
-- **Standard Deviation Convention:** Sample standard deviation (`ddof=1` across `repeat_seeds = 3`).
+- **Provenance:** `synthetic` (controlled discrete-event simulation over shared `WorkloadTraceItem` traces; `arrival_rps = 56.0`, `initial_workers = 4`, `max_workers = 6`, `request_count = 120`, `seeds = [42, 43, 44]`, `ddof = 1` sample standard deviation).
+- **Contention-Driven Interference Model:** All four strategies use the identical `compute_contention_interference` formula (`1.0 + 0.15 * concurrent_busy / peer_slots + (0.05 + 0.40 * concurrent_bg / peer_slots if noisy_neighbour and class != background else 0)`). No strategy-specific interference constants exist.
+- **Request-Level Accounting & SLA Denominator:**
+  - `submitted = completed + dropped + expired + failed`
+  - `checkout_success = completed["checkout"] / submitted["checkout"]`
+  - `sla_viol = (checkout_sla_breach + expired["checkout"] + dropped["checkout"] + failed["checkout"]) / submitted["checkout"]`
+  - `p95_ms` is reported over completed requests alongside `completion_rate = completed_total / submitted_total`, `dropped`, and `expired` counts.
 
-## 2. 5-Scenario x 4-Strategy Benchmark (`request_count=160`, `concurrency=20`, `seed=42`, `repeat_seeds=3`)
+## 5-Scenario x 4-Strategy Results (Mean ± Sample Std, `n=3`)
 
-| Scenario (`Experiment ID`) | Strategy | Checkout Success | P95 Latency (ms) | Jain's Fairness | Starvation | Stability |
-|---|---|---:|---:|---:|---:|---:|
-| `steady` (`oexp-fb0d544a`) | `default_k8s` | 100.0±0.0% | 64.6±1.6 | 1.0000 | 0.0 | 1.00 |
-| `steady` (`oexp-fb0d544a`) | `fixed_priority` | 100.0±0.0% | 64.3±1.9 | 1.0000 | 0.0 | 1.00 |
-| `steady` (`oexp-fb0d544a`) | `optimization_no_agent` | 100.0±0.0% | 63.8±1.2 | 1.0000 | 0.0 | 0.95 |
-| `steady` (`oexp-fb0d544a`) | `full_adaptive_orchestration` | 100.0±0.0% | 64.3±1.9 | 1.0000 | 0.0 | 1.00 |
-| `flash_sale` (`oexp-ea3aa04f`) | `default_k8s` | 100.0±0.0% | 248.8±34.5 | 0.9991 | 0.0 | 1.00 |
-| `flash_sale` (`oexp-ea3aa04f`) | `fixed_priority` | 100.0±0.0% | 349.8±56.1 | 0.9954 | 0.0 | 1.00 |
-| `flash_sale` (`oexp-ea3aa04f`) | `optimization_no_agent` | 100.0±0.0% | 195.0±30.3 | 1.0000 | 0.0 | 0.95 |
-| `flash_sale` (`oexp-ea3aa04f`) | `full_adaptive_orchestration` | 100.0±0.0% | 340.4±27.5 | 1.0000 | 0.0 | 0.98 |
-| `noisy_neighbour` (`oexp-bc1e06a5`) | `default_k8s` | 100.0±0.0% | 88.2±7.8 | 1.0000 | 0.0 | 1.00 |
-| `noisy_neighbour` (`oexp-bc1e06a5`) | `fixed_priority` | 100.0±0.0% | 85.9±8.2 | 1.0000 | 0.0 | 1.00 |
-| `noisy_neighbour` (`oexp-bc1e06a5`) | `optimization_no_agent` | 100.0±0.0% | 74.4±0.7 | 1.0000 | 0.0 | 0.95 |
-| `noisy_neighbour` (`oexp-bc1e06a5`) | `full_adaptive_orchestration` | 100.0±0.0% | 79.5±5.5 | 1.0000 | 0.0 | 1.00 |
-| `high_priority_burst` (`oexp-ae4b2fe2`) | `default_k8s` | 100.0±0.0% | 196.3±76.5 | 1.0000 | 0.0 | 1.00 |
-| `high_priority_burst` (`oexp-ae4b2fe2`) | `fixed_priority` | 100.0±0.0% | 307.9±193.7 | 0.9837 | 0.0 | 1.00 |
-| `high_priority_burst` (`oexp-ae4b2fe2`) | `optimization_no_agent` | 100.0±0.0% | 158.9±58.6 | 1.0000 | 0.0 | 0.95 |
-| `high_priority_burst` (`oexp-ae4b2fe2`) | `full_adaptive_orchestration` | 100.0±0.0% | 356.9±197.5 | 1.0000 | 0.0 | 1.00 |
-| `gradual_drift` (`oexp-a4bc437e`) | `default_k8s` | 100.0±0.0% | 131.8±44.1 | 1.0000 | 0.0 | 1.00 |
-| `gradual_drift` (`oexp-a4bc437e`) | `fixed_priority` | 100.0±0.0% | 181.0±92.9 | 1.0000 | 0.0 | 1.00 |
-| `gradual_drift` (`oexp-a4bc437e`) | `optimization_no_agent` | 100.0±0.0% | 76.4±3.2 | 1.0000 | 0.0 | 0.95 |
-| `gradual_drift` (`oexp-a4bc437e`) | `full_adaptive_orchestration` | 100.0±0.0% | 181.6±98.8 | 1.0000 | 0.0 | 1.00 |
+| Scenario | Strategy | Checkout Success | Completed P95 (ms) | Checkout SLA Viol | Fairness | Comp Rate (Drop/Exp) | Intf Score | Scaling / Osc / RB | Action Churn Proxy |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `steady` | `default_k8s` | 1.000 ± 0.000 | 70.32 ± 4.88 | 0.0000 | 1.0000 | 1.000 (0.0/0.0) | 0.0835 | 0.0 / 0.0 / 0.0 | 1.000 |
+| `steady` | `fixed_priority` | 1.000 ± 0.000 | 70.32 ± 4.88 | 0.0000 | 1.0000 | 1.000 (0.0/0.0) | 0.0832 | 0.0 / 0.0 / 0.0 | 1.000 |
+| `steady` | `optimization_no_agent` | 1.000 ± 0.000 | **67.91 ± 3.68** | 0.0000 | 1.0000 | 1.000 (0.0/0.0) | 0.0674 | 1.0 / 0.0 / 0.0 | 0.952 |
+| `steady` | `full_adaptive_orchestration` | 1.000 ± 0.000 | 70.32 ± 4.88 | 0.0000 | 1.0000 | 1.000 (0.0/0.0) | 0.0832 | 0.0 / 0.0 / 0.0 | 1.000 |
+| `flash_sale` | `default_k8s` | 1.000 ± 0.000 | 188.21 ± 63.15 | 0.0000 | 1.0000 | 1.000 (0.0/0.0) | 0.1247 | 0.0 / 0.0 / 0.0 | 1.000 |
+| `flash_sale` | `fixed_priority` | 1.000 ± 0.000 | 318.94 ± 158.69 | 0.0000 | 0.9968 | 0.9833 (0.0/2.0) | 0.1228 | 0.0 / 0.0 / 0.0 | 1.000 |
+| `flash_sale` | `optimization_no_agent` | 1.000 ± 0.000 | **120.19 ± 61.46** | 0.0000 | 1.0000 | 1.000 (0.0/0.0) | 0.1099 | 1.0 / 0.0 / 0.0 | 0.952 |
+| `flash_sale` | `full_adaptive_orchestration` | 1.000 ± 0.000 | 338.64 ± 159.48 | 0.0000 | 1.0000 | 1.000 (0.0/0.0) | 0.1243 | 0.0 / 0.0 / 0.0 | 1.000 |
+| `noisy_neighbour` | `default_k8s` | 1.000 ± 0.000 | 89.76 ± 6.40 | 0.0000 | 1.0000 | 1.000 (0.0/0.0) | 0.2335 | 0.0 / 0.0 / 0.0 | 1.000 |
+| `noisy_neighbour` | `fixed_priority` | 1.000 ± 0.000 | 90.64 ± 8.80 | 0.0000 | 1.0000 | 1.000 (0.0/0.0) | 0.2322 | 0.0 / 0.0 / 0.0 | 1.000 |
+| `noisy_neighbour` | `optimization_no_agent` | 1.000 ± 0.000 | **81.05 ± 2.24** | 0.0000 | 1.0000 | 1.000 (0.0/0.0) | 0.1971 | 1.0 / 0.0 / 0.0 | 0.952 |
+| `noisy_neighbour` | `full_adaptive_orchestration` | 1.000 ± 0.000 | 90.64 ± 8.80 | 0.0000 | 1.0000 | 1.000 (0.0/0.0) | 0.2322 | 0.0 / 0.0 / 0.0 | 1.000 |
+| `high_priority_burst` | `default_k8s` | 1.000 ± 0.000 | 141.45 ± 48.93 | 0.0000 | 1.0000 | 1.000 (0.0/0.0) | 0.1279 | 0.0 / 0.0 / 0.0 | 1.000 |
+| `high_priority_burst` | `fixed_priority` | 1.000 ± 0.000 | 223.07 ± 107.31 | 0.0000 | 0.9997 | 0.9972 (0.0/0.3) | 0.1276 | 0.0 / 0.0 / 0.0 | 1.000 |
+| `high_priority_burst` | `optimization_no_agent` | 1.000 ± 0.000 | **103.75 ± 4.14** | 0.0000 | 1.0000 | 1.000 (0.0/0.0) | 0.1106 | 1.0 / 0.0 / 0.0 | 0.952 |
+| `high_priority_burst` | `full_adaptive_orchestration` | 1.000 ± 0.000 | 226.53 ± 108.64 | 0.0000 | 1.0000 | 1.000 (0.0/0.0) | 0.1276 | 0.0 / 0.0 / 0.0 | 1.000 |
+| `gradual_drift` | `default_k8s` | 1.000 ± 0.000 | 106.47 ± 12.84 | 0.0000 | 1.0000 | 1.000 (0.0/0.0) | 0.1186 | 0.0 / 0.0 / 0.0 | 1.000 |
+| `gradual_drift` | `fixed_priority` | 1.000 ± 0.000 | 110.58 ± 16.50 | 0.0000 | 1.0000 | 1.000 (0.0/0.0) | 0.1190 | 0.0 / 0.0 / 0.0 | 1.000 |
+| `gradual_drift` | `optimization_no_agent` | 1.000 ± 0.000 | **74.78 ± 1.22** | 0.0000 | 1.0000 | 1.000 (0.0/0.0) | 0.1064 | 1.0 / 0.0 / 0.0 | 0.952 |
+| `gradual_drift` | `full_adaptive_orchestration` | 1.000 ± 0.000 | 110.58 ± 16.50 | 0.0000 | 1.0000 | 1.000 (0.0/0.0) | 0.1190 | 0.0 / 0.0 / 0.0 | 1.000 |
 
-## 3. Honest Analysis of Positive & Negative Findings
-- **Strengths of Full Adaptive Orchestration:** Achieves `100.0%` checkout completion and `1.0000` Jain's fairness across all 5 scenarios (`fixed_priority` drops fairness to `0.9837` in `high_priority_burst`), avoids unnecessary scaling in `steady` (`stability=1.00`), and reduces `noisy_neighbour` P95 from `88.2 ms` (`default_k8s`) to `79.5 ms`.
-- **Negative P95 Latency Finding:** In `flash_sale` (`340.4 ms` vs `195.0 ms`) and `high_priority_burst` (`356.9 ms` vs `158.9 ms`), `optimization_no_agent` achieves lower overall P95 because it pre-scales `+1` worker at `t=0` and uses WFQ without holding lower-priority requests as long as `adaptive_priority`. This trade-off is preserved without tuning.
+## Honest Findings & Negative Results
+1. **Proactive vs. Reactive Scaling:** Under `arrival_rps = 56.0` (`concurrency = 16`, `max_queue_capacity = 64`), queue fill never reached the `55%` reactive scale-up threshold (`35` queued items), so `full_adaptive_orchestration` performed `0.0` scaling actions while `optimization_no_agent` scaled `+1` worker up front and achieved the lowest P95 latency (`67.91`–`120.19 ms`) and lowest contention interference across all 5 scenarios.
+2. **Overall P95 Trade-off:** `full_adaptive_orchestration` preserved `1.000` checkout success, `1.0000` Jain's fairness, and `0.0` expired requests (whereas `fixed_priority` expired `2.0` low-priority requests in `flash_sale` and `0.3` in `high_priority_burst`), at the cost of higher overall P95 latency across all classes (`338.64 ms` vs `188.21 ms` for `default_k8s` in `flash_sale`) due to prioritizing checkout ahead of background/browse work.

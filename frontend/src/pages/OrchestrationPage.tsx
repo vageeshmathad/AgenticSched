@@ -463,8 +463,9 @@ export function OrchestrationPage() {
                       <th className="py-2 pr-3">P95 Latency (ms)</th>
                       <th className="py-2 pr-3">Jain&apos;s Fairness</th>
                       <th className="py-2 pr-3">Starvation</th>
-                      <th className="py-2 pr-3">Stability</th>
-                      <th className="py-2">Scaling / Rollbacks</th>
+                      <th className="py-2 pr-3">Completion (Comp/Drop/Exp)</th>
+                      <th className="py-2 pr-3">Action Churn Proxy</th>
+                      <th className="py-2">Scaling / Osc / Rollbacks</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/70">
@@ -482,9 +483,16 @@ export function OrchestrationPage() {
                           {m.jains_fairness_mean.toFixed(4)}
                         </td>
                         <td className="py-2 pr-3">{m.starvation_incidents_mean.toFixed(1)}</td>
+                        <td className="py-2 pr-3 font-mono text-muted-foreground">
+                          {(m.completed_count_mean ?? 0).toFixed(0)}/
+                          {(m.dropped_count_mean ?? 0).toFixed(0)}/
+                          {(m.expired_count_mean ?? 0).toFixed(0)}
+                        </td>
                         <td className="py-2 pr-3 font-mono">{m.stability_score.toFixed(2)}</td>
                         <td className="py-2 font-mono">
-                          {m.scaling_actions_count.toFixed(1)} / {m.rollback_count.toFixed(1)}
+                          {m.scaling_actions_count.toFixed(1)} /{' '}
+                          {(m.oscillation_events_count ?? 0).toFixed(1)} /{' '}
+                          {m.rollback_count.toFixed(1)}
                         </td>
                       </tr>
                     ))}

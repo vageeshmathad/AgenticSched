@@ -45,6 +45,12 @@ class OrchestrationCycleRecord(Base):
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False, index=True
     )
+    last_heartbeat_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )
+    lease_expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False, index=True
+    )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
@@ -92,3 +98,10 @@ class OrchestrationBenchmarkMetricRecord(Base):
     execution_overhead_ms: Mapped[float] = mapped_column(Float, nullable=False)
     stability_score: Mapped[float] = mapped_column(Float, nullable=False)
     rollback_count: Mapped[float] = mapped_column(Float, nullable=False)
+    submitted_count_mean: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    completed_count_mean: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    dropped_count_mean: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    expired_count_mean: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    failed_count_mean: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    completion_rate_mean: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    oscillation_events_count: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)

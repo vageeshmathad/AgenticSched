@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import threading
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import desc, select
@@ -26,7 +26,12 @@ from app.models.orchestration import (
 )
 from app.models.platform import PlatformSettingRecord
 from app.monitoring.collector import collect_monitoring_snapshot
-from app.orchestration.stability import check_stability_guards, recover_interrupted_cycles
+from app.orchestration.stability import (
+    STALE_CYCLE_LEASE_SEC,
+    check_stability_guards,
+    recover_interrupted_cycles,
+    touch_cycle_heartbeat,
+)
 from app.scheduling.service import get_scheduling_overview
 from app.schemas.agent import AgentDecisionRunRequest
 from app.schemas.common import DataProvenance
@@ -102,6 +107,8 @@ def _cycle_to_out(rec: OrchestrationCycleRecord) -> OrchestrationCycleOut:
         execution_run_id=rec.execution_run_id,
         summary=rec.summary,
         started_at=_ensure_utc(rec.started_at),
+        last_heartbeat_at=_ensure_utc(rec.last_heartbeat_at) if rec.last_heartbeat_at else None,
+        lease_expires_at=_ensure_utc(rec.lease_expires_at) if rec.lease_expires_at else None,
         completed_at=_ensure_utc(rec.completed_at) if rec.completed_at else None,
     )
 
@@ -168,6 +175,7 @@ def run_closed_loop_cycle(
             db.commit()
             return _cycle_to_out(skip_rec)
 
+        now = _utcnow()
         rec = OrchestrationCycleRecord(
             id=cycle_id,
             idempotency_key=payload.idempotency_key,
@@ -178,6 +186,9 @@ def run_closed_loop_cycle(
             current_stage="observe",
             stages_json="[]",
             summary="Reserved closed-loop orchestration cycle.",
+            started_at=now,
+            last_heartbeat_at=now,
+            lease_expires_at=now + timedelta(seconds=STALE_CYCLE_LEASE_SEC),
         )
         db.add(rec)
         db.commit()
@@ -211,7 +222,7 @@ def run_closed_loop_cycle(
         rec.pre_metrics_json = json.dumps(pre_metrics)
         rec.stages_json = json.dumps(stages)
         rec.current_stage = "detect_condition"
-        db.commit()
+        touch_cycle_heartbeat(db, rec)
 
         # 2. Detect operational condition + stability check
         stab = check_stability_guards(
@@ -281,7 +292,7 @@ def run_closed_loop_cycle(
         )
         rec.stages_json = json.dumps(stages)
         rec.current_stage = "run_optimization"
-        db.commit()
+        touch_cycle_heartbeat(db, rec)
 
         # Observe-only stops cleanly before optimization/execution mutations
         if policy.control_mode == "observe_only":
@@ -624,6 +635,13 @@ def _exp_to_out(db: Session, exp: OrchestrationExperimentRecord) -> Orchestratio
                 execution_overhead_ms=r.execution_overhead_ms,
                 stability_score=r.stability_score,
                 rollback_count=r.rollback_count,
+                submitted_count_mean=r.submitted_count_mean,
+                completed_count_mean=r.completed_count_mean,
+                dropped_count_mean=r.dropped_count_mean,
+                expired_count_mean=r.expired_count_mean,
+                failed_count_mean=r.failed_count_mean,
+                completion_rate_mean=r.completion_rate_mean,
+                oscillation_events_count=r.oscillation_events_count,
             )
             for r in rows
         ],

@@ -85,6 +85,8 @@ class OrchestrationCycleOut(BaseModel):
     execution_run_id: str | None = None
     summary: str
     started_at: datetime
+    last_heartbeat_at: datetime | None = None
+    lease_expires_at: datetime | None = None
     completed_at: datetime | None = None
 
 
@@ -127,6 +129,13 @@ class OrchestrationBenchmarkMetricOut(BaseModel):
     execution_overhead_ms: float
     stability_score: float
     rollback_count: float
+    submitted_count_mean: float = 0.0
+    completed_count_mean: float = 0.0
+    dropped_count_mean: float = 0.0
+    expired_count_mean: float = 0.0
+    failed_count_mean: float = 0.0
+    completion_rate_mean: float = 0.0
+    oscillation_events_count: float = 0.0
 
 
 class OrchestrationExperimentOut(BaseModel):

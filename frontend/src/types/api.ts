@@ -1363,6 +1363,13 @@ export interface OrchestrationBenchmarkMetricOut {
   execution_overhead_ms: number
   stability_score: number
   rollback_count: number
+  submitted_count_mean?: number
+  completed_count_mean?: number
+  dropped_count_mean?: number
+  expired_count_mean?: number
+  failed_count_mean?: number
+  completion_rate_mean?: number
+  oscillation_events_count?: number
 }
 
 export interface OrchestrationExperimentOut {

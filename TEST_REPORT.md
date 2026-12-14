@@ -5,16 +5,16 @@
 
 ---
 
-## Phase 11 — Adaptive Scheduling Orchestration Verification Results
+## Phase 11 — Adaptive Scheduling Orchestration Verification Results (incl. Phase 11.2 Audit)
 
 | Level | Check / Suite | Command | Result | Scope & Notes |
 |-------|---------------|---------|--------|---------------|
 | Level 2 (Static) | Python lint (`backend`) | `backend\.venv\Scripts\python.exe -m ruff check backend` | **Passed** (`All checks passed!`) | Clean across `orchestration/`, `models/orchestration.py`, `schemas/orchestration.py`, `routers/orchestration.py`, and `test_orchestration.py`. |
-| Level 2 (Static) | Frontend TypeScript | `cd frontend; npm run typecheck` | **Passed** (`0` errors) | Verified all Phase 11 types, API client, hooks, and `OrchestrationPage.tsx`. |
-| Level 3 (Unit) | Microservice unit tests | `..\..\backend\.venv\Scripts\python.exe -m pytest tests -v` (in `services\ecommerce`) | **4/4 Passed** (`0.93s`) | Handler, simulated payment, stressor, and atomic stock checks. |
-| Level 3 & 4 (Unit, Recovery & Live Integration) | Full Backend + Live Kind + Phase 11.1 Suite | `backend\.venv\Scripts\python.exe -m pytest backend -v` | **50/50 Passed** (`154.33s`) | Includes `test_orchestration.py` (identical workload trace across 4 strategies, `completed_observe_only`, `ThreadPoolExecutor` atomic concurrent triggers, mid-cycle crash recovery & RBAC `401`/`403`, >20% confounder detection, sample std `ddof=1` benchmark & CSV export) plus all Phases 1–10 regression & live Kind tests. |
-| Level 3 & 4 (Frontend) | Frontend Vitest + Vite Production Build | `cd frontend; npm test -- --run; npm run build` | **28/28 Passed** (`11.08s`) + Build OK (`11.48s`) | Covers all 15 routes including `/experiments` & `/evaluation` (`OrchestrationPage.tsx`). |
-| Level 5 (Runtime) | Live Cycle, 5-Scenario Benchmark & Browser Inspection | `run_p11_bench.py` + `http://localhost:5173/experiments` | **Passed** (`ocyc-d33b9596` 15 stages, 5 scenarios x 4 strategies) | Inspected `phase11-orchestration-top.png` and `phase11-orchestration-full.png`. |
+| Level 2 (Static) | Frontend TypeScript | `cd frontend; npm run typecheck` | **Passed** (`0` errors) | Verified all Phase 11.2 types, API client, hooks, and `OrchestrationPage.tsx`. |
+| Level 3 (Unit) | Microservice unit tests | `..\..\backend\.venv\Scripts\python.exe -m pytest tests -v` (in `services\ecommerce`) | **4/4 Passed** (`0.92s`) | Handler, simulated payment, stressor, and atomic stock checks. |
+| Level 3 & 4 (Unit, Recovery & Live Integration) | Full Backend + Live Kind + Phase 11.2 Suite | `backend\.venv\Scripts\python.exe -m pytest backend -v` | **55/55 Passed** (`161.35s`) | Includes 10 suites in `test_orchestration.py`: identical workload trace, `completed_observe_only`, `ThreadPoolExecutor` atomic concurrent triggers, lease-based active-cycle survival across `/overview` refreshes, real mid-cycle interruption + app restart recovery, identical resource-condition interference, request-level accounting (`submitted=completed+dropped+expired+failed`), oscillation/cooldown/rollback simulation, RBAC `401`/`403`, and >20% confounder detection, plus all Phases 1–10 regression & live Kind tests. |
+| Level 3 & 4 (Frontend) | Frontend Vitest + Vite Production Build | `cd frontend; npm test -- --run; npm run build` | **28/28 Passed** (`9.97s`) + Build OK (`13.04s`) | Covers all 15 routes including `/experiments` & `/evaluation` (`OrchestrationPage.tsx`). |
+| Level 5 (Runtime) | Live Cycle, 5-Scenario Benchmark & Browser Inspection | `http://localhost:5173/experiments` | **Passed** | Inspected updated `phase11-orchestration-top.png` and `phase11-orchestration-full.png`. |
 
 ---
 
