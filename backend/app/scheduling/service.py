@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 import uuid
 from datetime import UTC, datetime
@@ -71,8 +72,19 @@ def update_policy_config(
     return payload
 
 
-def _gather_phase5_to_8_signals(db: Session) -> SchedulerContextSignals:
-    """Gather measured interference, forecast demand, and agent context (read-only)."""
+_SIGNAL_CACHE_LOCK = threading.Lock()
+_SIGNAL_CACHE_TS = 0.0
+_SIGNAL_CACHE_VAL = SchedulerContextSignals()
+
+
+def _gather_phase5_to_8_signals(db: Session, *, ttl_sec: float = 10.0) -> SchedulerContextSignals:
+    """Gather measured interference & forecast context with TTL cache to keep dispatch <5ms."""
+    global _SIGNAL_CACHE_TS, _SIGNAL_CACHE_VAL
+    now = time.monotonic()
+    with _SIGNAL_CACHE_LOCK:
+        if now - _SIGNAL_CACHE_TS < ttl_sec:
+            return _SIGNAL_CACHE_VAL
+
     sig = SchedulerContextSignals()
     try:
         intf = get_interference_overview(db)
@@ -94,6 +106,9 @@ def _gather_phase5_to_8_signals(db: Session) -> SchedulerContextSignals:
     except Exception:
         pass
 
+    with _SIGNAL_CACHE_LOCK:
+        _SIGNAL_CACHE_TS = now
+        _SIGNAL_CACHE_VAL = sig
     return sig
 
 
@@ -145,6 +160,8 @@ def submit_and_schedule_request(
         if existing is not None:
             return _req_to_out(existing, duplicate_reused=True)
 
+    # Refresh cached Phase 5-8 signals prior to request arrival timestamping
+    signals = _gather_phase5_to_8_signals(db)
     cfg = get_policy_config(db)
     cls_ctx = classify_request(
         route_path=payload.route_path,
@@ -219,9 +236,10 @@ def submit_and_schedule_request(
         db.commit()
         return _req_to_out(rec)
 
-    # Dispatch next eligible request via active scheduling policy
-    signals = _gather_phase5_to_8_signals(db)
-    chosen, expired_items, score, reason = queue_manager.dispatch_next(config=cfg, signals=signals)
+    # Dispatch caller's eligible request via active scheduling policy without dropping peers
+    target_env, expired_items, score, reason = queue_manager.dispatch_for_caller(
+        req_id, config=cfg, signals=signals
+    )
 
     for exp in expired_items:
         exp_rec = db.get(SchedulingRequestRecord, exp.request_id)
@@ -230,12 +248,35 @@ def submit_and_schedule_request(
             exp_rec.rejection_reason = "Deadline expired while waiting in queue."
             exp_rec.completed_at = datetime.now(UTC)
 
-    # Record current request; if another request was dispatched ahead of it, re-dispatch ours
-    # cleanly in synchronous submit flow while preserving its queue wait telemetry
-    target_env = chosen if (chosen and chosen.request_id == req_id) else env
-    if chosen and chosen.request_id != req_id:
-        # Remove req_id if still queued since synchronous caller awaits execution
-        queue_manager.cancel_request(req_id)
+    if target_env is None:
+        rec = SchedulingRequestRecord(
+            id=req_id,
+            idempotency_key=payload.idempotency_key,
+            route_path=cls_ctx.route_path,
+            request_class=cls_ctx.request_class,
+            chain_id=cls_ctx.chain_id,
+            policy_used=cfg.active_policy,
+            priority=cls_ctx.priority,
+            spoofing_detected=cls_ctx.spoofing_detected,
+            queue_name=cls_ctx.queue_name,
+            retry_count=payload.retry_count,
+            estimated_cpu_cost=cls_ctx.est_cpu,
+            status="expired",
+            rejection_reason="Deadline expired while waiting in queue.",
+            target_sla_ms=cls_ctx.target_sla_ms,
+            sla_met=False,
+            provenance=(
+                DataProvenance.ACTUAL.value
+                if payload.execution_mode == "live_gateway"
+                else DataProvenance.SIMULATED.value
+            ),
+            arrived_at=cls_ctx.arrived_at,
+            deadline_at=cls_ctx.deadline_at,
+            completed_at=datetime.now(UTC),
+        )
+        db.add(rec)
+        db.commit()
+        return _req_to_out(rec)
 
     queue_wait_ms = round(max(0.0, time.time() * 1000.0 - target_env.arrived_ms), 2)
     exec_res = execute_service_chain(

@@ -332,3 +332,22 @@ def test_scheduling_api_end_to_end_and_guardrails(test_client: TestClient) -> No
     fair_resp = test_client.get("/api/v1/scheduling/fairness")
     assert fair_resp.status_code == 200
     assert len(fair_resp.json()) >= 5
+
+
+def test_dispatch_for_caller_preserves_peers_and_honest_queue_backend() -> None:
+    """Audit test: dispatch_for_caller pops only caller's envelope and reports local queue."""
+    qm = BoundedRequestQueueManager()
+    cfg = _default_cfg(max_queue_capacity=10, overload_threshold_ratio=0.8)
+    now = time.time() * 1000.0
+    qm.enqueue(QueuedEnvelope("peer-1", 1, "checkout", 100, now, now + 5000, 600, 0.08), config=cfg)
+    qm.enqueue(QueuedEnvelope("caller-2", 2, "browse", 40, now, now + 5000, 400, 0.04), config=cfg)
+
+    env, expired, _, _ = qm.dispatch_for_caller("caller-2", config=cfg)
+    assert env is not None and env.request_id == "caller-2"
+    assert expired == []
+    snap = qm.snapshot(cfg)
+    # Peer-1 must still be in queue, never dropped!
+    assert snap.total_depth == 1
+    assert snap.queued_items[0]["request_id"] == "peer-1"
+    assert snap.queue_backend in ("in_memory", "redis_idem_local_queue")
+

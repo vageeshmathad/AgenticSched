@@ -143,6 +143,9 @@ def execute_service_chain(
     )
 
 
+_LIVE_HTTP_CLIENT = httpx.Client(timeout=8.0)
+
+
 def _execute_live_gateway(
     request_id: str,
     request_class: str,
@@ -164,13 +167,13 @@ def _execute_live_gateway(
 
     started = time.perf_counter()
     try:
-        with httpx.Client(base_url=gateway_url.rstrip("/"), timeout=8.0) as client:
-            if method == "POST":
-                resp = client.post(path, json=payload, headers=headers)
-            else:
-                resp = client.get(path, headers=headers)
-            resp.raise_for_status()
-            body = resp.json()
+        url = f"{gateway_url.rstrip('/')}{path}"
+        if method == "POST":
+            resp = _LIVE_HTTP_CLIENT.post(url, json=payload, headers=headers)
+        else:
+            resp = _LIVE_HTTP_CLIENT.get(url, headers=headers)
+        resp.raise_for_status()
+        body = resp.json()
         elapsed = round((time.perf_counter() - started) * 1000.0, 2)
         gw_trace = body.get("trace") if isinstance(body, dict) else None
         if isinstance(gw_trace, list) and gw_trace:

@@ -179,6 +179,40 @@ class BoundedRequestQueueManager:
             self._sync_redis_snapshot(config, fill >= config.overload_threshold_ratio)
             return chosen, expired, score, reason
 
+    def dispatch_for_caller(
+        self,
+        request_id: str,
+        *,
+        config: SchedulingPolicyConfigOut,
+        signals: SchedulerContextSignals | None = None,
+    ) -> tuple[QueuedEnvelope | None, list[QueuedEnvelope], float, str]:
+        """Atomically prune expired items, evaluate policy rank, and pop caller's envelope."""
+        with self._lock:
+            now_ms = time.time() * 1000.0
+            expired = [q for q in self._queue if (not q.cancelled and now_ms > q.deadline_ms)]
+            self._queue = [q for q in self._queue if (not q.cancelled and now_ms <= q.deadline_ms)]
+
+            fill = len(self._queue) / max(1, config.max_queue_capacity)
+            chosen, score, reason = select_next_request(
+                self._queue,
+                policy=config.active_policy,
+                config=config,
+                now_ms=now_ms,
+                queue_fill_ratio=fill,
+                wfq_state=self._wfq,
+                signals=signals,
+            )
+            caller_env = next((q for q in self._queue if q.request_id == request_id), None)
+            if caller_env is not None:
+                self._queue = [q for q in self._queue if q.request_id != request_id]
+                if chosen is not None and chosen.request_id != request_id:
+                    reason = (
+                        f"{reason} Caller {request_id} dispatched synchronously without "
+                        f"dropping {chosen.request_id}."
+                    )
+            self._sync_redis_snapshot(config, fill >= config.overload_threshold_ratio)
+            return caller_env, expired, score, reason
+
     def cancel_request(self, request_id: str) -> bool:
         with self._lock:
             for item in self._queue:
@@ -209,7 +243,7 @@ class BoundedRequestQueueManager:
             depth = len(self._queue)
             r_ok = self._get_redis() is not None
             return QueueOverviewOut(
-                queue_backend="redis" if r_ok else "in_memory",
+                queue_backend="redis_idem_local_queue" if r_ok else "in_memory",
                 redis_connected=r_ok,
                 total_depth=depth,
                 max_capacity=config.max_queue_capacity,
