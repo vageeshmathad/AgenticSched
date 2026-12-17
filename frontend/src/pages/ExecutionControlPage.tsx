@@ -140,7 +140,7 @@ export function ExecutionControlPage() {
           <CardHeader>
             <CardTitle>Create Execution Plan &amp; RBAC Token</CardTitle>
             <CardDescription>
-              Convert an approved Phase 8 recommendation into a SHA-256 hashed execution plan
+              Convert an approved supervisor recommendation into a SHA-256 hashed execution plan
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-xs">

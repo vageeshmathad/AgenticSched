@@ -216,7 +216,7 @@ export function AgenticAiPage() {
               </Badge>
             </div>
             <CardDescription>
-              Deterministic thresholds over Kubernetes, Prometheus, Forecasting, and Phase 5 Interference.
+              Deterministic thresholds over Kubernetes, Prometheus, Forecasting, and Interference metrics.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-xs">
@@ -426,7 +426,7 @@ export function AgenticAiPage() {
           <CardHeader>
             <CardTitle className="text-base">Human-in-the-Loop Review</CardTitle>
             <CardDescription>
-              Role-gated approval logs human sign-off only; Phase 8 never mutates live Kubernetes deployments.
+              Role-gated approval logs human sign-off only; the supervisor never mutates live Kubernetes deployments directly.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">

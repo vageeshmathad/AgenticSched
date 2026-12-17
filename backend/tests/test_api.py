@@ -35,6 +35,77 @@ def test_system_status_and_phases(test_client: TestClient) -> None:
     assert phases.json()[1]["status"] == "completed"
 
 
+def test_phases_reflect_kubernetes_and_prometheus_availability(
+    test_client: TestClient,
+    monkeypatch,
+) -> None:
+    from datetime import UTC, datetime
+
+    from app.schemas.common import ClusterOverviewResponse, ClusterPodOut, DataProvenance
+    from app.services import system_service
+
+    def fake_offline(force: bool = False) -> ClusterOverviewResponse:
+        return ClusterOverviewResponse(
+            reachable=False,
+            context="kind-agenticsched",
+            namespace="ecommerce",
+            cluster_status="unreachable",
+            message="offline",
+            node_count=0,
+            pod_count=0,
+            nodes=[],
+            pods=[],
+            checked_at=datetime.now(UTC),
+            provenance=DataProvenance.UNAVAILABLE,
+        )
+
+    monkeypatch.setattr(system_service, "probe_cluster", fake_offline)
+    monkeypatch.setattr(system_service, "check_prometheus_reachable", lambda _url: False)
+
+    offline = test_client.get("/api/v1/system/phases").json()
+    by_phase = {item["phase"]: item for item in offline}
+    assert len(offline) == 13
+    for p in (0, 1, 6, 7, 8, 9, 11):
+        assert by_phase[p]["status"] == "completed"
+    for p in (2, 3, 4, 5, 10):
+        assert by_phase[p]["status"] == "partially_verified"
+    assert by_phase[12]["status"] == "pending"
+    assert "migration" not in by_phase[10]["summary"].lower()
+    assert "4-strategy" in by_phase[11]["summary"].lower()
+
+    def fake_online(force: bool = False) -> ClusterOverviewResponse:
+        return ClusterOverviewResponse(
+            reachable=True,
+            context="kind-agenticsched",
+            namespace="ecommerce",
+            cluster_status="connected",
+            message="ok",
+            node_count=4,
+            pod_count=14,
+            nodes=[],
+            pods=[
+                ClusterPodOut(
+                    name="gateway-abc",
+                    namespace="ecommerce",
+                    node_name="agenticsched-worker",
+                    phase="Running",
+                    ready=True,
+                )
+            ],
+            checked_at=datetime.now(UTC),
+            provenance=DataProvenance.ACTUAL,
+        )
+
+    monkeypatch.setattr(system_service, "probe_cluster", fake_online)
+    monkeypatch.setattr(system_service, "check_prometheus_reachable", lambda _url: True)
+
+    online = test_client.get("/api/v1/system/phases").json()
+    by_phase_online = {item["phase"]: item for item in online}
+    for p in (2, 3, 4, 5, 10):
+        assert by_phase_online[p]["status"] == "completed"
+    assert by_phase_online[12]["status"] == "pending"
+
+
 def test_cluster_probe_honestly_reports_unreachable_without_mocking(
     test_client: TestClient,
     monkeypatch,

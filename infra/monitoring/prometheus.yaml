@@ -149,14 +149,18 @@ spec:
             httpGet:
               path: /-/ready
               port: 9090
-            initialDelaySeconds: 3
-            periodSeconds: 5
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
           livenessProbe:
             httpGet:
               path: /-/healthy
               port: 9090
-            initialDelaySeconds: 10
-            periodSeconds: 10
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 8
+            failureThreshold: 6
           volumeMounts:
             - name: config
               mountPath: /etc/prometheus

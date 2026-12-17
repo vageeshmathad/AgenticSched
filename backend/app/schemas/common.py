@@ -57,13 +57,26 @@ class HostRuntimeMetrics(BaseModel):
     provenance: DataProvenance = DataProvenance.ACTUAL
 
 
+PhaseStatusLiteral = Literal[
+    "completed",
+    "in_progress",
+    "pending",
+    "blocked",
+    "partially_verified",
+]
+
+
 class PhaseStatusItem(BaseModel):
     """Readiness state of a single implementation phase."""
 
     phase: int
     name: str
-    status: Literal["completed", "in_progress", "pending"]
+    status: PhaseStatusLiteral
     summary: str
+    verification_note: str | None = None
+    runtime_note: str | None = None
+    module_path: str | None = None
+    module_label: str | None = None
 
 
 class AuditEventOut(BaseModel):

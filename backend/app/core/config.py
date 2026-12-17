@@ -23,13 +23,17 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     api_prefix: str = "/api/v1"
     backend_host: str = "127.0.0.1"
-    backend_port: int = 8000
-    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    backend_port: int = 18000
+    cors_origins: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:18000,http://127.0.0.1:18000"
+    )
 
     database_url: str = "sqlite:///./agenticsched.db"
 
     kube_namespace: str = "ecommerce"
     kube_context: str = "kind-agenticsched"
+    gateway_url: str = "http://127.0.0.1:18080"
     prometheus_url: str = "http://127.0.0.1:9090"
 
     llm_provider: Literal["rule_fallback", "openai", "gemini", "anthropic", "ollama"] = (

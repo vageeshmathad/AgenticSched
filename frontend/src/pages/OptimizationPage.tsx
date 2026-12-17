@@ -175,7 +175,7 @@ export function OptimizationPage() {
         <CardHeader>
           <CardTitle className="text-base">Configure Multi-Objective Optimization Run</CardTitle>
           <CardDescription>
-            {readiness.ortools_note} Phase 7 outputs scheduling proposals only.
+            {readiness.ortools_note} Outputs validated scheduling proposals only.
           </CardDescription>
         </CardHeader>
         <CardContent>

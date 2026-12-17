@@ -10,6 +10,8 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.config import get_settings
+
 WORKLOADS_DIR = str(Path(__file__).resolve().parents[2] / "workloads")
 if WORKLOADS_DIR not in sys.path:
     sys.path.insert(0, WORKLOADS_DIR)
@@ -20,7 +22,7 @@ from scenarios import (  # noqa: E402
     compute_target_users,
 )
 
-GATEWAY_URL = "http://127.0.0.1:8080"
+GATEWAY_URL = get_settings().gateway_url
 
 
 def _gateway_available() -> bool:
@@ -229,7 +231,7 @@ def test_live_docker_locust_start_and_stop(test_client: TestClient) -> None:
             "seed": 77,
             "background_jobs": ["cpu_intensive"],
             "background_intensity": 1,
-            "target_url": "http://127.0.0.1:8080",
+            "target_url": GATEWAY_URL,
         },
     )
     assert started.status_code == 200

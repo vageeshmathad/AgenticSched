@@ -32,7 +32,7 @@ export function ServiceChainsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Service Chains"
-        description="Directed e-commerce request topologies, priority tiers, and SLA targets (deployed in Phase 2)."
+        description="Directed e-commerce request topologies, priority tiers, and SLA targets."
         provenance={provenance}
       />
 

@@ -1,8 +1,14 @@
 import { Activity, Cpu, Database, HardDrive, Layers, Server } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { useClusterOverviewQuery, useServiceRegistryQuery, useSystemStatusQuery } from '@/api/hooks'
+import {
+  useClusterOverviewQuery,
+  useMonitoringOverviewQuery,
+  useServiceRegistryQuery,
+  useSystemStatusQuery,
+} from '@/api/hooks'
 import { MetricCard } from '@/components/MetricCard'
 import { PageHeader } from '@/components/PageHeader'
+import { SubsystemReadiness } from '@/components/SubsystemReadiness'
 import { Badge, ProvenanceBadge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ErrorState, LoadingState } from '@/components/ui/states'
@@ -12,6 +18,7 @@ export function OverviewPage() {
   const statusQuery = useSystemStatusQuery()
   const clusterQuery = useClusterOverviewQuery()
   const registryQuery = useServiceRegistryQuery()
+  const monitoringQuery = useMonitoringOverviewQuery('5m', true)
 
   if (statusQuery.isLoading) {
     return <LoadingState label="Loading control-plane status..." />
@@ -34,6 +41,11 @@ export function OverviewPage() {
   const sys = statusQuery.data
   const cluster = clusterQuery.data
   const registry = registryQuery.data
+  const monitoring = monitoringQuery.data
+  const checkoutChain = monitoring?.chains.find((c) => c.chain === 'checkout')
+  const telemetryAvailable = Boolean(
+    monitoring && monitoring.freshness.prometheus_reachable && monitoring.provenance !== 'unavailable',
+  )
 
   const hostResourceChart = [
     {
@@ -48,13 +60,11 @@ export function OverviewPage() {
     },
   ]
 
-  const completedPhases = sys.phases.filter((p) => p.status === 'completed').length
-
   return (
     <div className="space-y-6">
       <PageHeader
         title="Platform Overview"
-        description="Real-time control-plane health, infrastructure connectivity, and phase implementation status."
+        description="Real-time control-plane health, Kubernetes cluster connectivity, and live service telemetry."
         provenance={sys.provenance}
       />
 
@@ -80,7 +90,7 @@ export function OverviewPage() {
           subtext={
             cluster?.reachable
               ? `${cluster.pod_count} pods in ${cluster.namespace}`
-              : `Context '${cluster?.context ?? 'kind-kind'}' offline (Phase 2)`
+              : `Context '${cluster?.context ?? 'kind-agenticsched'}' offline`
           }
           icon={<Server className="h-4 w-4" />}
           tone={cluster?.reachable ? 'good' : 'warn'}
@@ -93,32 +103,75 @@ export function OverviewPage() {
         />
       </div>
 
-      {/* Uninstrumented Cluster Telemetry Notice */}
+      {/* Live Cluster Workload & SLA Telemetry */}
       <Card>
         <CardHeader>
           <div>
-            <CardTitle>Cluster Workload & SLA Telemetry</CardTitle>
+            <CardTitle>Cluster Workload &amp; SLA Telemetry</CardTitle>
             <CardDescription>
-              Throughput, P95 latency, SLA violations, and checkout success activate in Phases 2–4.
+              {telemetryAvailable
+                ? 'Live 5-minute window scraped from Prometheus, cAdvisor, and Gateway /metrics.'
+                : 'Live throughput, latency, and SLA metrics require a reachable Prometheus instance.'}
             </CardDescription>
           </div>
-          <ProvenanceBadge provenance="unavailable" />
+          <ProvenanceBadge provenance={telemetryAvailable ? monitoring!.provenance : 'unavailable'} />
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              { label: 'Active Requests / RPS', note: 'Pending Phase 3–4' },
-              { label: 'Checkout P95 Latency', note: 'Pending Phase 2–4' },
-              { label: 'SLA Violation Rate', note: 'Pending Phase 4–9' },
-              { label: 'Checkout Success Rate', note: 'Pending Phase 2–4' },
+              {
+                label: 'Active Requests / RPS',
+                value:
+                  telemetryAvailable && monitoring?.cluster_summary.throughput_rps !== null
+                    ? `${monitoring!.cluster_summary.throughput_rps!.toFixed(2)} RPS`
+                    : '— Unavailable',
+                note: telemetryAvailable
+                  ? `${monitoring?.cluster_summary.total_requests ?? 0} requests (5m)`
+                  : 'Prometheus offline',
+              },
+              {
+                label: 'Checkout P95 Latency',
+                value:
+                  telemetryAvailable &&
+                  checkoutChain?.p95_latency_ms !== null &&
+                  checkoutChain?.p95_latency_ms !== undefined
+                    ? `${checkoutChain.p95_latency_ms.toFixed(1)} ms`
+                    : '— Unavailable',
+                note: telemetryAvailable
+                  ? checkoutChain?.sla_target_ms
+                    ? `Target <= ${checkoutChain.sla_target_ms} ms`
+                    : 'Target <= 600 ms'
+                  : 'Prometheus offline',
+              },
+              {
+                label: 'Cluster Error Rate',
+                value:
+                  telemetryAvailable && monitoring?.cluster_summary.error_rate !== null
+                    ? `${(monitoring!.cluster_summary.error_rate! * 100).toFixed(2)}%`
+                    : '— Unavailable',
+                note: telemetryAvailable
+                  ? `${monitoring?.cluster_summary.error_count ?? 0} errors in window`
+                  : 'Prometheus offline',
+              },
+              {
+                label: 'Prometheus Scrape Targets',
+                value:
+                  telemetryAvailable && monitoring?.freshness.targets_total
+                    ? `${monitoring.freshness.targets_up} / ${monitoring.freshness.targets_total} UP`
+                    : '— Unavailable',
+                note:
+                  telemetryAvailable && monitoring?.freshness.latest_scrape_age_sec !== null
+                    ? `Scrape age ${monitoring!.freshness.latest_scrape_age_sec!.toFixed(1)}s`
+                    : 'Prometheus offline',
+              },
             ].map((item) => (
               <div
                 key={item.label}
-                className="rounded-lg border border-dashed border-border bg-muted/20 px-3.5 py-3"
+                className="rounded-lg border border-border bg-muted/20 px-3.5 py-3"
               >
                 <div className="text-xs text-muted-foreground">{item.label}</div>
-                <div className="mt-1 font-mono text-sm font-medium text-muted-foreground">
-                  — Unavailable
+                <div className="mt-1 font-mono text-sm font-medium text-foreground">
+                  {item.value}
                 </div>
                 <div className="mt-0.5 text-[11px] text-muted-foreground">{item.note}</div>
               </div>
@@ -162,12 +215,12 @@ export function OverviewPage() {
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Prometheus</span>
                 <Badge variant={sys.prometheus_reachable ? 'actual' : 'unavailable'}>
-                  {sys.prometheus_reachable ? 'Ready' : 'Offline (P4)'}
+                  {sys.prometheus_reachable ? 'Ready' : 'Offline'}
                 </Badge>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Agent LLM</span>
-                <Badge variant={sys.llm_key_configured ? 'actual' : 'blueprint'}>
+                <Badge variant={sys.llm_key_configured ? 'actual' : 'active'}>
                   {sys.llm_key_configured ? sys.llm_provider : 'rule_fallback'}
                 </Badge>
               </div>
@@ -175,50 +228,13 @@ export function OverviewPage() {
           </CardContent>
         </Card>
 
-        {/* Phase Roadmap */}
-        <Card className="lg:col-span-3">
-          <CardHeader>
-            <div>
-              <CardTitle>Implementation Roadmap</CardTitle>
-              <CardDescription>
-                {completedPhases} completed · Phase {sys.current_phase} in progress ·{' '}
-                {registry?.blueprint_count ?? 14} service blueprints registered
-              </CardDescription>
-            </div>
-            <Badge variant="active">Phase {sys.current_phase} / 12</Badge>
-          </CardHeader>
-          <CardContent className="max-h-72 overflow-y-auto">
-            <ul className="divide-y divide-border">
-              {sys.phases.map((p) => (
-                <li key={p.phase} className="flex items-start justify-between gap-3 py-2.5">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-muted-foreground">
-                        P{p.phase}
-                      </span>
-                      <span className="truncate text-xs font-medium text-foreground">
-                        {p.name}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">{p.summary}</p>
-                  </div>
-                  <Badge
-                    variant={
-                      p.status === 'completed'
-                        ? 'actual'
-                        : p.status === 'in_progress'
-                          ? 'active'
-                          : 'unavailable'
-                    }
-                    className="shrink-0 capitalize"
-                  >
-                    {p.status.replace('_', ' ')}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
+        {/* Platform Subsystems */}
+        <SubsystemReadiness
+          sys={sys}
+          cluster={cluster}
+          registry={registry}
+          monitoring={monitoring}
+        />
       </div>
 
       {/* Recent Audit Events */}

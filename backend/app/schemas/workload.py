@@ -43,7 +43,7 @@ class WorkloadStartRequest(BaseModel):
     seed: int = Field(default=42, ge=0, le=999999999)
     background_jobs: list[BackgroundJobLiteral] = Field(default_factory=list)
     background_intensity: int = Field(default=1, ge=1, le=5)
-    target_url: str = "http://127.0.0.1:8080"
+    target_url: str = "http://127.0.0.1:18080"
 
 
 class WorkloadClassMetric(BaseModel):

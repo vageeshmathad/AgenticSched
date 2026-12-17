@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.logging import get_logger
 from app.interference.ewma import apply_ewma_update
@@ -29,7 +30,7 @@ from app.services.system_service import record_audit_event
 
 logger = get_logger("app.interference.profiler")
 
-GATEWAY_URL = "http://127.0.0.1:8080"
+GATEWAY_URL = get_settings().gateway_url
 
 _STOP_EVENTS: dict[str, threading.Event] = {}
 

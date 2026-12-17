@@ -12,6 +12,7 @@ import numpy as np
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.exceptions import NotFoundError
 from app.forecasting.service import get_latest_class_forecasts
 from app.interference.service import get_interference_overview
@@ -293,6 +294,7 @@ def submit_and_schedule_request(
         request_class=cls_ctx.request_class,
         chain_id=cls_ctx.chain_id,
         execution_mode=payload.execution_mode,
+        gateway_url=get_settings().gateway_url,
         request_payload=payload.payload,
     )
     e2e_ms = round(queue_wait_ms + exec_res.service_exec_ms, 2)

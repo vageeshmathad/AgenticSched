@@ -73,7 +73,7 @@ export function ClusterPage() {
         <EmptyState
           icon={<ServerOff className="h-5 w-5" />}
           title="No Kubernetes worker nodes connected"
-          description="Cluster nodes and pods are not fabricated when the Kubernetes API is unreachable. Start Docker Desktop and provision the multi-node Kind cluster in Phase 2, then click 'Run Cluster Probe'."
+          description="Cluster nodes and pods are not fabricated when the Kubernetes API is unreachable. Start Docker Desktop and ensure the Kind cluster is provisioned, then click 'Run Cluster Probe'."
         />
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">

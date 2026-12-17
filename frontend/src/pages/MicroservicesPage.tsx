@@ -65,7 +65,7 @@ export function MicroservicesPage() {
               Registered Services ({filtered.length} shown · {data.deployed_count} deployed)
             </CardTitle>
             <CardDescription>
-              All 14 e-commerce microservices planned for Phase 2 Kubernetes deployment.
+              All 14 registered e-commerce microservices across critical, core, and background tiers.
             </CardDescription>
           </div>
         </CardHeader>
@@ -117,8 +117,8 @@ export function MicroservicesPage() {
                     </div>
                   </td>
                   <td className="py-3 pr-4 whitespace-nowrap">
-                    <Badge variant={svc.deployed ? 'actual' : 'blueprint'}>
-                      {svc.deployed ? 'Deployed' : `Pending P${svc.target_phase}`}
+                    <Badge variant={svc.deployed ? 'actual' : 'unavailable'}>
+                      {svc.deployed ? 'Deployed' : 'Not Deployed'}
                     </Badge>
                   </td>
                   <td className="py-3 text-muted-foreground">{svc.description}</td>

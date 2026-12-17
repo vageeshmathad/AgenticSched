@@ -43,14 +43,12 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     label: 'Microservices',
     section: 'Control Plane',
     icon: Boxes,
-    phaseBadge: 'P2',
   },
   {
     path: '/service-chains',
     label: 'Service Chains',
     section: 'Control Plane',
     icon: GitFork,
-    phaseBadge: 'P2',
   },
   {
     path: '/workloads',

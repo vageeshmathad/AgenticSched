@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.schemas.common import AuditEventOut, PhaseStatusItem, SystemStatusResponse
-from app.services.system_service import PHASE_CATALOG, get_system_status, list_recent_events
+from app.services.system_service import get_phase_statuses, get_system_status, list_recent_events
 
 router = APIRouter(prefix="/system", tags=["System"])
 DbSession = Annotated[Session, Depends(get_db)]
@@ -20,7 +20,7 @@ def read_system_status(db: DbSession) -> SystemStatusResponse:
 
 @router.get("/phases", response_model=list[PhaseStatusItem], summary="Implementation phase status")
 def read_phases() -> list[PhaseStatusItem]:
-    return PHASE_CATALOG
+    return get_phase_statuses()
 
 
 @router.get("/events", response_model=list[AuditEventOut], summary="Recent audit events")

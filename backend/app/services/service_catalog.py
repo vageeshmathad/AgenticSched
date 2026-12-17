@@ -252,7 +252,7 @@ def get_service_registry() -> ServiceRegistryResponse:
         deployed_count = 0
         provenance = DataProvenance.BLUEPRINT
         note = (
-            f"Cluster '{cluster.context}' unreachable; displaying architectural blueprint "
+            f"Cluster '{cluster.context}' unreachable; displaying registered topology "
             f"(0/{len(MICROSERVICE_BLUEPRINTS)} deployed)."
         )
 

@@ -36,7 +36,7 @@ const provenanceLabels: Record<DataProvenance, string> = {
   actual: 'Actual Telemetry',
   simulated: 'Simulated',
   synthetic: 'Synthetic',
-  blueprint: 'Phase 2 Blueprint',
+  blueprint: 'Registered Topology',
   unavailable: 'Unavailable',
 }
 

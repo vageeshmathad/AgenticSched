@@ -32,11 +32,22 @@ export interface HostRuntimeMetrics {
   provenance: DataProvenance
 }
 
+export type PhaseStatus =
+  | 'completed'
+  | 'in_progress'
+  | 'pending'
+  | 'blocked'
+  | 'partially_verified'
+
 export interface PhaseStatusItem {
   phase: number
   name: string
-  status: 'completed' | 'in_progress' | 'pending'
+  status: PhaseStatus
   summary: string
+  verification_note?: string | null
+  runtime_note?: string | null
+  module_path?: string | null
+  module_label?: string | null
 }
 
 export interface AuditEventOut {

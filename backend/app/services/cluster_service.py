@@ -70,10 +70,10 @@ def probe_cluster(force: bool = False) -> ClusterOverviewResponse:
         cfg.retries = 0
         api_client = client.ApiClient(configuration=cfg)
         core_v1 = client.CoreV1Api(api_client=api_client)
-        node_list = core_v1.list_node(_request_timeout=(0.5, 1.5))
+        node_list = core_v1.list_node(_request_timeout=(2.0, 5.0))
         pod_list = core_v1.list_namespaced_pod(
             namespace=settings.kube_namespace,
-            _request_timeout=(0.5, 1.5),
+            _request_timeout=(2.0, 5.0),
         )
 
         nodes = [
@@ -140,7 +140,7 @@ def probe_cluster(force: bool = False) -> ClusterOverviewResponse:
             cluster_status="unreachable",
             message=(
                 f"Kubernetes cluster '{settings.kube_context}' is currently unreachable "
-                f"({type(exc).__name__}). Start Docker Desktop / Kind in Phase 2 to connect."
+                f"({type(exc).__name__}). Start Docker Desktop / Kind to connect."
             ),
             node_count=0,
             pod_count=0,

@@ -57,14 +57,17 @@ def execute_service_chain(
     request_class: str,
     chain_id: str,
     execution_mode: str = "simulated_chain",
-    gateway_url: str = "http://127.0.0.1:8080",
+    gateway_url: str | None = None,
     load_multiplier: float = 1.0,
     request_payload: dict[str, Any] | None = None,
 ) -> ChainExecutionResult:
     """Execute request through its DAG respecting sequential and parallel dependencies."""
     if execution_mode == "live_gateway":
+        from app.core.config import get_settings
+
+        resolved_gateway = gateway_url or get_settings().gateway_url
         return _execute_live_gateway(
-            request_id, request_class, gateway_url, request_payload=request_payload
+            request_id, request_class, resolved_gateway, request_payload=request_payload
         )
 
     spans: list[TraceSpanOut] = []

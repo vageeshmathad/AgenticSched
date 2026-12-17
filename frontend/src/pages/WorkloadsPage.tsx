@@ -35,7 +35,7 @@ export function WorkloadsPage() {
     seed: 42,
     background_jobs: ['cpu_intensive', 'io_intensive'],
     background_intensity: 1,
-    target_url: 'http://127.0.0.1:8080',
+    target_url: 'http://127.0.0.1:18080',
   })
   const [clientError, setClientError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)

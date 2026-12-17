@@ -879,6 +879,69 @@ describe('AgenticSched Phase 1 Frontend', () => {
     expect(screen.getByText('Unreachable')).toBeInTheDocument()
   })
 
+  it('renders live telemetry and Platform Subsystems readiness on Overview', async () => {
+    renderAt('/')
+    await waitFor(() => {
+      expect(screen.getByText('Platform Subsystems')).toBeInTheDocument()
+    })
+    expect(screen.getByText('5.40 RPS')).toBeInTheDocument()
+    expect(screen.getByText('118.0 ms')).toBeInTheDocument()
+    expect(screen.getByText('31 / 31 UP')).toBeInTheDocument()
+    expect(screen.getByText('E-Commerce Service Mesh')).toBeInTheDocument()
+    expect(screen.getByText('Not Deployed')).toBeInTheDocument()
+  })
+
+  it('shows unavailable telemetry honestly when Prometheus is offline', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const cleanUrl = String(input).split('?')[0]
+        if (cleanUrl.endsWith('/api/v1/monitoring/overview')) {
+          return new Response(
+            JSON.stringify({
+              ...(mockResponses['/api/v1/monitoring/overview'] as Record<string, unknown>),
+              provenance: 'unavailable',
+              freshness: {
+                prometheus_reachable: false,
+                prometheus_url: 'http://127.0.0.1:9090',
+                targets_up: 0,
+                targets_down: 0,
+                targets_total: 0,
+                latest_scrape_age_sec: null,
+                fresh: false,
+                collected_at: '2026-12-14T00:00:00Z',
+                warnings: ['Prometheus offline'],
+              },
+              cluster_summary: {
+                window: '5m',
+                total_requests: 0,
+                throughput_rps: null,
+                mean_latency_ms: null,
+                p95_latency_ms: null,
+                error_count: 0,
+                error_rate: null,
+                provenance: 'unavailable',
+              },
+              chains: [],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        const match = Object.keys(mockResponses).find((k) => cleanUrl.endsWith(k))
+        return new Response(JSON.stringify(match ? mockResponses[match] : {}), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }),
+    )
+
+    renderAt('/')
+    await waitFor(() => {
+      expect(screen.getByText('Platform Subsystems')).toBeInTheDocument()
+    })
+    expect(screen.getAllByText('— Unavailable').length).toBe(4)
+  })
+
   it('renders error state gracefully when backend fails', async () => {
     vi.stubGlobal(
       'fetch',

@@ -6,9 +6,12 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routers import (
     agent,
@@ -65,7 +68,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             event_type="backend_startup",
             source="control_plane",
             severity="info",
-            message=f"{cfg.app_name} v{cfg.app_version} started in {cfg.app_env} mode (Phase 4).",
+            message=f"{cfg.app_name} v{cfg.app_version} started in {cfg.app_env} mode.",
         )
     stop_event = asyncio.Event()
     bg_task: asyncio.Task[None] | None = None
@@ -130,6 +133,23 @@ def create_app() -> FastAPI:
     application.include_router(execution.router, prefix=prefix)
     application.include_router(orchestration.router, prefix=prefix)
     application.include_router(modules.router, prefix=prefix)
+
+    dist_dir = (Path(__file__).resolve().parents[2] / "frontend" / "dist").resolve()
+    assets_dir = dist_dir / "assets"
+    if assets_dir.is_dir():
+        application.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend-assets")
+
+    @application.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str):
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not Found")
+        index_file = dist_dir / "index.html"
+        if not index_file.is_file():
+            raise HTTPException(status_code=404, detail="Not Found")
+        candidate = (dist_dir / full_path).resolve()
+        if full_path and candidate.is_file() and dist_dir in candidate.parents:
+            return FileResponse(candidate)
+        return FileResponse(index_file)
 
     return application
 

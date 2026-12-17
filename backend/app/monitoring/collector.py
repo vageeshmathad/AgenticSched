@@ -94,7 +94,7 @@ def _k8s_inventory() -> tuple[
         core_v1 = client.CoreV1Api(api_client=api_client)
         apps_v1 = client.AppsV1Api(api_client=api_client)
 
-        for n in core_v1.list_node(_request_timeout=(0.5, 1.5)).items:
+        for n in core_v1.list_node(_request_timeout=(2.0, 5.0)).items:
             labels = n.metadata.labels or {}
             role = "worker"
             for lk in labels:
@@ -109,7 +109,7 @@ def _k8s_inventory() -> tuple[
 
         for p in core_v1.list_namespaced_pod(
             namespace=settings.kube_namespace,
-            _request_timeout=(0.5, 1.5),
+            _request_timeout=(2.0, 5.0),
         ).items:
             statuses = (
                 p.status.container_statuses if p.status and p.status.container_statuses else []
@@ -127,7 +127,7 @@ def _k8s_inventory() -> tuple[
 
         for d in apps_v1.list_namespaced_deployment(
             namespace=settings.kube_namespace,
-            _request_timeout=(0.5, 1.5),
+            _request_timeout=(2.0, 5.0),
         ).items:
             deployments_meta[d.metadata.name] = {
                 "desired": int(d.spec.replicas or 0) if d.spec else 0,

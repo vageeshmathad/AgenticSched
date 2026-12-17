@@ -3,7 +3,9 @@
 import httpx
 import pytest
 
-GATEWAY_URL = "http://127.0.0.1:8080"
+from app.core.config import get_settings
+
+GATEWAY_URL = get_settings().gateway_url
 
 
 def _gateway_available() -> bool:
@@ -16,7 +18,7 @@ def _gateway_available() -> bool:
 
 @pytest.mark.skipif(
     not _gateway_available(),
-    reason="E-commerce gateway on 127.0.0.1:8080 is not reachable",
+    reason=f"E-commerce gateway on {GATEWAY_URL} is not reachable",
 )
 def test_live_all_five_ecommerce_service_chains() -> None:
     with httpx.Client(base_url=GATEWAY_URL, timeout=10.0) as client:
