@@ -1,4 +1,4 @@
-# AgenticSched
+
 ## Agentic AI-Driven Adaptive Service Chain Scheduling for Multi-User E-Commerce Workloads on Kubernetes
 
 ---
